@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Play, Copy, Check, Loader2, Code2, Server, Zap } from "lucide-react";
-import { toast } from "sonner";
+import { Play, Loader2, Code2, Server, Zap, Sparkles } from "lucide-react";
 import { FALLBACK_CATALOG, type ApiCatalog, type ApiEndpoint } from "../data/api-catalog";
+import { PlaygroundModal } from "../components/PlaygroundModal";
 
 interface TestState {
   loading: boolean;
