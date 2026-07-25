@@ -4,51 +4,9 @@ import { Play, Loader2, Code2, Server, Zap, Sparkles } from "lucide-react";
 import { FALLBACK_CATALOG, type ApiCatalog, type ApiEndpoint } from "../data/api-catalog";
 import { PlaygroundModal } from "../components/PlaygroundModal";
 
-interface TestState {
-  loading: boolean;
-  status: number | null;
-  durationMs: number | null;
-  response: unknown;
-  url: string;
-}
-
-const initialTestState: TestState = {
-  loading: false,
-  status: null,
-  durationMs: null,
-  response: null,
-  url: "",
-};
-
-function buildUrl(endpoint: ApiEndpoint, values: Record<string, string>): string {
-  const params = new URLSearchParams();
-  for (const p of endpoint.parameters) {
-    const v = values[p.name];
-    if (v && v.trim()) params.set(p.name, v.trim());
-  }
-  const qs = params.toString();
-  return qs ? `${endpoint.path}?${qs}` : endpoint.path;
-}
-
-function syntaxHighlight(json: string): string {
-  return json
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(
-      /("(\\u[\dA-Fa-f]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
-      (match: string) => {
-        let cls = "text-amber-300"; // number
-        if (/^"/.test(match)) {
-          cls = /:$/.test(match) ? "text-sky-300" : "text-emerald-300";
-        } else if (/true|false/.test(match)) {
-          cls = "text-pink-300";
-        } else if (/null/.test(match)) {
-          cls = "text-rose-300";
-        }
-        return `<span class="${cls}">${match}</span>`;
-      }
-    );
+interface EndpointCardProps {
+  endpoint: ApiEndpoint;
+  onTry: (ep: ApiEndpoint) => void;
 }
 
 function EndpointCard({ endpoint }: { endpoint: ApiEndpoint }) {
