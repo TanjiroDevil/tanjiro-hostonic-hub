@@ -18,10 +18,9 @@ export type ApiCatalog = Record<string, ApiEndpoint[]>;
 
 export const FALLBACK_CATALOG: ApiCatalog = {
   ai: [
-    { name: "gemini", category: "ai", method: "GET", description: "Gemini AI chat.", path: "/api/ai/gemini",
+    { name: "gemini", category: "ai", method: "GET", description: "إجابات ذكية وسريعة باستخدام نموذج Gemini من Google", path: "/api/ai/gemini",
       parameters: [
-        { name: "prompt", required: true, description: "النص المطلوب." },
-        { name: "imageUrl", required: false, description: "رابط صورة اختياري." },
+        { name: "prompt", required: true, description: "السؤال أو النص المطلوب." },
       ] },
     { name: "dopple", category: "ai", method: "GET", description: "DoppleAI chat.", path: "/api/ai/dopple",
       parameters: [{ name: "q", required: true, description: "السؤال." }] },
