@@ -1,44 +1,62 @@
 const axios = require('axios');
 
-class GeminiAPI {
-    constructor({ apiKey, model } = {}) {
-        this.apiKey = apiKey || process.env.GEMINI_API_KEY || '';
-        this.model = model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    }
-
-    async chat(prompt) {
-        if (!this.apiKey) {
-            throw new Error('Missing GEMINI_API_KEY');
-        }
-
-        const payload = {
-            contents: [
-                {
-                    parts: [{ text: prompt }],
-                },
-            ],
-        };
-
-        const { data } = await axios.post(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
-            payload,
-            {
-                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
-                timeout: 25000,
+// Parse Google's newline-framed responses. Frames contain cumulative answers,
+// so select the last answer rather than concatenate duplicate snapshots.
+function parseGeminiResponse(responseText) {
+    let answer = '';
+    for (const line of String(responseText).split('\n')) {
+        if (!line.trim() || !isNaN(line.trim())) continue;
+        try {
+            const frames = JSON.parse(line);
+            if (!Array.isArray(frames)) continue;
+            for (const frame of frames) {
+                if (!Array.isArray(frame) || frame[0] !== 'wrb.fr' || typeof frame[2] !== 'string') continue;
+                try {
+                    const inner = JSON.parse(frame[2]);
+                    if (!Array.isArray(inner?.[4])) continue;
+                    for (const item of inner[4]) {
+                        if (Array.isArray(item) && typeof item[0] === 'string' && item[0].startsWith('rc_') &&
+                            Array.isArray(item[1]) && typeof item[1][0] === 'string' && item[1][0].trim()) {
+                            answer = item[1][0].trim();
+                            break;
+                        }
+                    }
+                } catch { /* Ignore malformed frames, not valid subsequent ones. */ }
             }
-        );
-        const text = (data?.candidates?.[0]?.content?.parts || [])
-            .filter((part) => typeof part.text === 'string' && !part.thought)
-            .map((part) => part.text)
-            .join('')
-            .trim();
-        if (!text) {
-            const error = new Error('لم يُرجع Gemini إجابة نصية؛ جرّب صياغة أخرى للسؤال.');
-            error.code = 'EMPTY_RESPONSE';
-            throw error;
-        }
-        return text;
+        } catch { /* Skip the anti-XSSI prefix and framing metadata. */ }
     }
+    if (!answer) {
+        const error = new Error('لم يُرجع سكراب Gemini إجابة نصية؛ قد يتطلب الموقع جلسة أو يكون قد تغيّر.');
+        error.code = 'EMPTY_RESPONSE';
+        throw error;
+    }
+    return answer;
+}
+
+async function gemini(prompt) {
+    const url = new URL('https://gemini.google.com/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate');
+    url.search = new URLSearchParams({
+        bl: 'boq_assistant-bard-web-server_20251112.03_p0',
+        'f.sid': String(Math.floor(Math.random() * 1e18)),
+        hl: 'id', _reqid: String(Math.floor(Math.random() * 1e7)), rt: 'c',
+    }).toString();
+    // JSON serialization safely handles quotes, newlines, Arabic and ampersands.
+    const payload = [[prompt, 0, null, null, null, null, 0], ['id'], null, null];
+    const body = new URLSearchParams({ 'f.req': JSON.stringify([null, JSON.stringify(payload)]) }).toString();
+    const { data } = await axios.post(url.toString(), body, {
+        headers: {
+            accept: '*/*',
+            'accept-language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+            'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            origin: 'https://gemini.google.com', referer: 'https://gemini.google.com/',
+            'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36',
+            'x-same-domain': '1',
+        },
+        responseType: 'text', timeout: 25000,
+        // Do not follow redirects into sign-in or another host.
+        maxRedirects: 0,
+    });
+    return parseGeminiResponse(data);
 }
 
 async function handler(req, res) {
@@ -47,7 +65,7 @@ async function handler(req, res) {
         return res.status(405).json({ success: false, error: 'هذه الواجهة تدعم GET فقط.' });
     }
 
-    const prompt = req.query?.prompt ?? req.query?.q ?? req.query?.text;
+    const prompt = req.query?.prompt ?? req.query?.question ?? req.query?.q ?? req.query?.text;
     if (typeof prompt !== 'string' || !prompt.trim()) {
         return res.status(400).json({
             success: false,
@@ -55,17 +73,9 @@ async function handler(req, res) {
         });
     }
 
-    const gemini = new GeminiAPI();
-    if (!gemini.apiKey) {
-        return res.status(503).json({
-            success: false,
-            error: 'يجب ضبط GEMINI_API_KEY في إعدادات بيئة الخادم لتشغيل Gemini.',
-        });
-    }
-
     try {
-        const reply = await gemini.chat(prompt.trim());
-        return res.status(200).json({ success: true, model_used: gemini.model, reply });
+        const reply = await gemini(prompt.trim());
+        return res.status(200).json({ success: true, model_used: 'gemini-web', reply });
     } catch (error) {
         const upstreamStatus = error.response?.status;
         const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
@@ -75,7 +85,7 @@ async function handler(req, res) {
             : upstreamStatus === 429
                 ? 'تم تجاوز حد طلبات Gemini؛ يرجى المحاولة لاحقاً.'
                 : upstreamStatus === 401 || upstreamStatus === 403
-                    ? 'تعذّر التحقق من مفتاح Gemini؛ راجع إعدادات الخادم وصلاحيات المفتاح.'
+                    ? 'رفض موقع Gemini طلب السكراب؛ قد يتطلب جلسة تسجيل دخول.'
                     : error.code === 'EMPTY_RESPONSE'
                         ? error.message
                         : 'تعذّر الحصول على رد من Gemini؛ يرجى إعادة المحاولة.';
@@ -89,3 +99,5 @@ module.exports.handler = handler;
 module.exports.description = 'إجابات ذكية وسريعة باستخدام نموذج Gemini من Google';
 module.exports.method = 'GET';
 module.exports.parameters = [{ name: 'prompt', required: true, description: 'السؤال أو النص المطلوب.' }];
+
+module.exports.parseGeminiResponse = parseGeminiResponse;

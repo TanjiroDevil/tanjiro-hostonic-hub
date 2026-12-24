@@ -5,6 +5,10 @@ const require = createRequire(import.meta.url);
 const gemini = require('../../plugins/ai/gemini.js');
 const axios = require('axios');
 
+function stream(answer: string) {
+  return JSON.stringify([['wrb.fr', null, JSON.stringify([null, null, null, null, [['rc_1', [answer]]]])]]);
+}
+
 function response() {
   return { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn() };
 }
@@ -30,34 +34,30 @@ describe('Gemini plugin compatibility', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('reports missing server configuration without calling Google', async () => {
+  it('works without either API key and safely encodes the supplied question', async () => {
     vi.stubEnv('GEMINI_API_KEY', '');
-    const post = vi.spyOn(axios, 'post');
+    const prompt = 'مرحبا "Gemini" & + \n test';
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: stream('أهلاً بك') });
     const res = response();
-    await gemini.handler({ query: { prompt: 'مرحبا' } }, res);
-    expect(res.status).toHaveBeenCalledWith(503);
-    expect(post).not.toHaveBeenCalled();
+    await gemini.handler({ query: { question: prompt } }, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({ success: true, model_used: 'gemini-web', reply: 'أهلاً بك' });
+    const [url, body, config] = post.mock.calls[0];
+    expect(new URL(url as string).hostname).toBe('gemini.google.com');
+    const outer = JSON.parse(new URLSearchParams(body as string).get('f.req')!);
+    expect(JSON.parse(outer[1])[0][0]).toBe(prompt);
+    expect(JSON.stringify(config)).not.toMatch(/api.key|authorization/i);
   });
 
-  it('returns the same success/model_used/reply structure as the other AI plugins', async () => {
-    vi.stubEnv('GEMINI_API_KEY', 'test-key');
-    vi.stubEnv('GEMINI_MODEL', 'gemini-2.5-flash');
-    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: { candidates: [{ content: { parts: [
-      { text: 'private reasoning', thought: true }, { text: ' أهلاً' }, { text: ' بك ' },
-    ] } }] } });
-    const res = response();
-    await gemini.handler({ query: { prompt: ' مرحبا ' } }, res);
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ success: true, model_used: 'gemini-2.5-flash', reply: 'أهلاً بك' });
-    expect(post).toHaveBeenCalledWith(expect.not.stringContaining('test-key'),
-      { contents: [{ parts: [{ text: 'مرحبا' }] }] },
-      { headers: { 'Content-Type': 'application/json', 'x-goog-api-key': 'test-key' }, timeout: 25000 });
+  it('keeps short answers and the final cumulative frame without duplicating text', () => {
+    expect(gemini.parseGeminiResponse(stream('Hi') + '\n' + stream('Hi there'))).toBe('Hi there');
+    expect(gemini.parseGeminiResponse('invalid\n' + stream('نعم'))).toBe('نعم');
   });
 
   it('accepts the q and text aliases used by other AI plugins', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key');
-    vi.spyOn(axios, 'post').mockResolvedValue({ data: { candidates: [{ content: { parts: [{ text: 'hello' }] } }] } });
-    for (const query of [{ q: 'hello' }, { text: 'hello' }]) {
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: stream('hello') });
+    for (const query of [{ q: 'hello' }, { text: 'hello' }, { prompt: 'hello' }]) {
       const res = response();
       await gemini.handler({ query }, res);
       expect(res.status).toHaveBeenCalledWith(200);
@@ -66,7 +66,7 @@ describe('Gemini plugin compatibility', () => {
 
   it('does not report an empty or blocked response as success', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key');
-    vi.spyOn(axios, 'post').mockResolvedValue({ data: {} });
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: '<html>Sign in</html>' });
     const res = response();
     await gemini.handler({ query: { prompt: 'hello' } }, res);
     expect(res.status).toHaveBeenCalledWith(502);
