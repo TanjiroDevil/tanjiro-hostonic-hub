@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/[...slug].js": { "includeFiles": "plugins/**" }
+  },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/[...slug]" },
     { "source": "/(.*)", "destination": "/index.html" }

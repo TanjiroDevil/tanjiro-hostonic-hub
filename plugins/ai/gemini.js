@@ -96,6 +96,9 @@ async function handler(req, res) {
 // Callable export for direct serverless usage, with metadata for the dispatcher.
 module.exports = handler;
 module.exports.handler = handler;
+module.exports.name = 'gemini';
+module.exports.category = 'ai';
+module.exports.path = '/api/ai/gemini';
 module.exports.description = 'إجابات ذكية وسريعة باستخدام نموذج Gemini من Google';
 module.exports.method = 'GET';
 module.exports.parameters = [{ name: 'prompt', required: true, description: 'السؤال أو النص المطلوب.' }];

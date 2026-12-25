@@ -22,6 +22,9 @@ class OpenAI {
 }
 
 module.exports = {
+  name: 'openai',
+  category: 'ai',
+  path: '/api/ai/openai',
   description: "AI4Chat OpenAI proxy.",
   method: "GET",
   parameters: [{ name: "q", required: true, description: "السؤال." }],

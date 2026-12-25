@@ -1,6 +1,9 @@
 const axios = require("axios");
 
 module.exports = {
+  name: 'antinsfw',
+  category: 'ai',
+  path: '/api/ai/antinsfw',
   description: "Anti-NSFW image classifier (Nyckel).",
   method: "GET",
   parameters: [

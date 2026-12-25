@@ -32,6 +32,9 @@ class DoppleScraper {
 }
 
 module.exports = {
+  name: 'dopple',
+  category: 'ai',
+  path: '/api/ai/dopple',
   description: "DoppleAI chat scraper.",
   method: "GET",
   parameters: [{ name: "q", required: true, description: "السؤال أو الرسالة." }],

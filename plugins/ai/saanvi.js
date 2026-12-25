@@ -42,6 +42,9 @@ class SaanviAI {
 }
 
 module.exports = {
+  name: 'saanvi',
+  category: 'ai',
+  path: '/api/ai/saanvi',
   description: "Saanvi AI chat (streaming aggregated).",
   method: "GET",
   parameters: [{ name: "q", required: true, description: "النص." }],

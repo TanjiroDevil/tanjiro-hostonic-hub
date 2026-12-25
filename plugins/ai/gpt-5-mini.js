@@ -87,19 +87,24 @@ module.exports.handler = async (req, res) => {
 };
 
 // إعدادات التصدير للوحة تحكم النينجا
+module.exports.name = 'gpt-5-mini';
+module.exports.category = 'ai';
+module.exports.path = '/api/ai/gpt-5-mini';
 module.exports.description = 'إجابات سريعة وذكية مع نموذج GPT-5 Mini الخفيف والمستقر';
-module.exports.parameters = ['prompt'];
+module.exports.parameters = [{ name: 'prompt', required: true, description: 'The question or text to send to the model.' }];
 module.exports.method = 'GET';
 
 // --- normalized export so this file works as a direct Vercel/Netlify serverless function ---
 (() => {
   const _h = module.exports.handler;
   if (typeof _h === 'function') {
+    const { name, category, path } = module.exports;
     const _desc = module.exports.description;
     const _params = module.exports.parameters;
     const _method = module.exports.method;
     module.exports = _h;
     module.exports.handler = _h;
+    Object.assign(module.exports, { name, category, path });
     if (_desc !== undefined) module.exports.description = _desc;
     if (_params !== undefined) module.exports.parameters = _params;
     if (_method !== undefined) module.exports.method = _method;

@@ -49,6 +49,9 @@ class LyricsScraper {
 }
 
 module.exports = {
+  name: 'lyrics',
+  category: 'search',
+  path: '/api/search/lyrics',
   description: "البحث عن كلمات الأغاني عبر LRCLIB.",
   method: "GET",
   parameters: [{ name: "q", required: true, description: "اسم الأغنية أو الفنان." }],

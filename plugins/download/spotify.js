@@ -337,6 +337,9 @@ async function metadataFromSpotify(trackId) {
 }
 
 module.exports = {
+  name: 'spotify',
+  category: 'download',
+  path: '/api/download/spotify',
   description:
     "تحميل أغنية كـ MP3 عبر محرك SaveTube. يقبل title+artist (مفضّل) أو رابط/ID أغنية Spotify.",
   method: "GET",

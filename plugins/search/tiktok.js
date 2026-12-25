@@ -37,6 +37,9 @@ class TikTokSearcher {
 }
 
 module.exports = {
+  name: 'tiktok',
+  category: 'search',
+  path: '/api/search/tiktok',
   description: "البحث عن فيديوهات TikTok.",
   method: "GET",
   parameters: [{ name: "q", required: true, description: "الكلمة المفتاحية." }],

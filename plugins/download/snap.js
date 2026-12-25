@@ -77,6 +77,9 @@ class SnapsaveAPI {
 }
 
 module.exports = {
+  name: 'snap',
+  category: 'download',
+  path: '/api/download/snap',
   description: "Snaptube downloader (Facebook/Instagram/TikTok).",
   method: "GET",
   parameters: [{ name: "url", required: true, description: "رابط الفيديو." }],

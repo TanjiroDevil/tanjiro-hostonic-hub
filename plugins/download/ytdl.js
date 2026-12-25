@@ -33,6 +33,9 @@ async function youtubeV2(url, format) {
 }
 
 module.exports = {
+  name: 'ytdl',
+  category: 'download',
+  path: '/api/download/ytdl',
   description: "YouTube downloader (mp3/mp4 via Notube).",
   method: "GET",
   parameters: [

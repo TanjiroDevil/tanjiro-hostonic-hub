@@ -13,6 +13,9 @@ function upgradeArtwork(url) {
 }
 
 module.exports = {
+  name: 'spot',
+  category: 'search',
+  path: '/api/search/spot',
   description:
     "بحث عن الأغاني (اسم/فنان) عبر iTunes Public Search API — بدون مفاتيح.",
   method: "GET",

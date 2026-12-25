@@ -3,7 +3,7 @@
  * ----------------------
  * لماذا دالة واحدة؟ خطة Vercel Hobby محدودة بـ 12 serverless functions.
  * بدل أن يحتل كل endpoint دالة مستقلة، نوجّه كل طلبات /api/* لهذه الدالة
- * التي تبني registry داخلي للـ plugins (مرة واحدة عند الـ cold start)
+ * التي تبني registry داخلي للـ plugins من الملفات الموجودة عند كل طلب
  * ثم توجّه الطلب يدوياً إلى الـ handler المناسب من /plugins.
  */
 
@@ -12,55 +12,52 @@ const path = require("path");
 
 const PLUGINS_DIR = path.join(process.cwd(), "plugins");
 
-let REGISTRY = null;
-let BOOT_TIME = Date.now();
+const BOOT_TIME = Date.now();
 
-function loadRegistry({ fresh = false } = {}) {
-  if (REGISTRY && !fresh) return REGISTRY;
+function pluginFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => {
+      const full = path.join(directory, entry.name);
+      return entry.isDirectory() ? pluginFiles(full)
+        : entry.isFile() && entry.name.endsWith(".js") ? [full] : [];
+    });
+}
 
-  const registry = {};
-  if (!fs.existsSync(PLUGINS_DIR)) {
-    REGISTRY = registry;
-    return registry;
-  }
-
-  const categories = fs
-    .readdirSync(PLUGINS_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory());
-
-  for (const cat of categories) {
-    const catPath = path.join(PLUGINS_DIR, cat.name);
-    const files = fs.readdirSync(catPath).filter((f) => f.endsWith(".js"));
-    registry[cat.name] = {};
-
-    for (const file of files) {
-      const full = path.join(catPath, file);
-      const name = file.replace(/\.js$/, "");
-      try {
-        if (fresh) delete require.cache[require.resolve(full)];
-        const mod = require(full);
-        if (!mod || typeof mod.handler !== "function") continue;
-        registry[cat.name][name] = {
-          name,
-          category: cat.name,
-          method: mod.method || "GET",
-          description: mod.description || "",
-          parameters: Array.isArray(mod.parameters) ? mod.parameters : [],
-          path: `/api/${cat.name}/${name}`,
-          handler: mod.handler,
-        };
-      } catch (err) {
-        console.error(`[dispatcher] failed to load ${full}:`, err.message);
-      }
+function loadRegistry() {
+  const registry = Object.create(null);
+  const routes = new Set();
+  for (const full of pluginFiles(PLUGINS_DIR)) {
+    // Rescan files AND exports, including on warm serverless invocations.
+    delete require.cache[require.resolve(full)];
+    const mod = require(full);
+    if (!mod || typeof mod.handler !== "function" ||
+        ["name", "category", "method", "path", "description"].some((key) =>
+          typeof mod[key] !== "string" || !mod[key].trim()) ||
+        !/^\/api\/[A-Za-z0-9_./-]+$/.test(mod.path) ||
+        !["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].includes(mod.method) ||
+        !Array.isArray(mod.parameters) || mod.parameters.some((p) =>
+          !p || typeof p.name !== "string" || !p.name.trim() ||
+          typeof p.required !== "boolean" || typeof p.description !== "string")) {
+      throw new Error(`Invalid plugin metadata: ${path.relative(PLUGINS_DIR, full)}`);
     }
+    const key = `${mod.method} ${mod.path}`;
+    if (routes.has(key)) throw new Error(`Duplicate plugin route: ${key}`);
+    routes.add(key);
+    if (!registry[mod.category]) registry[mod.category] = Object.create(null);
+    registry[mod.category][key] = {
+      name: mod.name, category: mod.category, method: mod.method, path: mod.path,
+      description: mod.description,
+      parameters: mod.parameters.map(({ name, required, description }) => ({ name, required, description })),
+      handler: mod.handler,
+    };
   }
-
-  REGISTRY = registry;
   return registry;
 }
 
 function publicList(registry) {
-  const out = {};
+  const out = Object.create(null);
   for (const [cat, items] of Object.entries(registry)) {
     out[cat] = Object.values(items).map((p) => ({
       name: p.name,
@@ -76,7 +73,7 @@ function publicList(registry) {
 
 function setCors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("X-Powered-By", "Tanjiro-Engine");
 }
@@ -106,14 +103,27 @@ module.exports = async function handler(req, res) {
     return res.end();
   }
 
-  // In development we always reload to pick up plugin changes
-  const isDev = process.env.NODE_ENV !== "production";
-  const registry = loadRegistry({ fresh: true });
+  let registry;
+  try {
+    registry = loadRegistry();
+  } catch (err) {
+    console.error("[dispatcher] registry error:", err.message);
+    res.statusCode = 500;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    return res.end(JSON.stringify({ success: false, error: "PLUGIN_REGISTRY_ERROR", message: "Unable to load plugin catalog. Check plugin metadata and server logs." }));
+  }
 
   const slug = parseSlug(req).filter(Boolean);
 
   // /api/list
   if (slug.length === 1 && slug[0] === "list") {
+    res.setHeader("Cache-Control", "no-store, max-age=0");
+    if (req.method !== "GET") {
+      res.statusCode = 405;
+      res.setHeader("Allow", "GET");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.end(JSON.stringify({ success: false, error: "METHOD_NOT_ALLOWED" }));
+    }
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.statusCode = 200;
     return res.end(
@@ -162,17 +172,20 @@ module.exports = async function handler(req, res) {
   }
 
   // /api/{category}/{name}
-  if (slug.length >= 2) {
-    const [category, name] = slug;
-    const ep = registry[category] && registry[category][name];
+  if (slug.length >= 1) {
+    const requestPath = `/api/${slug.join("/")}`;
+    const matches = Object.values(registry).flatMap((items) => Object.values(items))
+      .filter((item) => item.path === requestPath);
+    const ep = matches.find((item) => item.method === req.method);
     if (!ep) {
-      res.statusCode = 404;
+      res.statusCode = matches.length ? 405 : 404;
+      if (matches.length) res.setHeader("Allow", matches.map((item) => item.method).join(", "));
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       return res.end(
         JSON.stringify({
           success: false,
-          error: "ENDPOINT_NOT_FOUND",
-          message: `No endpoint registered at /api/${category}/${name}`,
+          error: matches.length ? "METHOD_NOT_ALLOWED" : "ENDPOINT_NOT_FOUND",
+          message: matches.length ? `Unsupported method for ${requestPath}` : `No endpoint registered at ${requestPath}`,
         })
       );
     }
@@ -189,7 +202,7 @@ module.exports = async function handler(req, res) {
       }
       return await ep.handler(req, res);
     } catch (err) {
-      console.error(`[dispatcher] handler error /${category}/${name}:`, err);
+      console.error(`[dispatcher] handler error ${requestPath}:`, err);
       res.statusCode = 500;
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       return res.end(

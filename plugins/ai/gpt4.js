@@ -52,6 +52,9 @@ class ChatGPT4O {
 }
 
 module.exports = {
+  name: 'gpt4',
+  category: 'ai',
+  path: '/api/ai/gpt4',
   description: "ChatGPT-4o proxy (chatgpt4o.one scraper).",
   method: "GET",
   parameters: [{ name: "q", required: true, description: "السؤال." }],
