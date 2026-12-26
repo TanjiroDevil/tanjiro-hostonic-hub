@@ -1,5 +1,7 @@
 # Current work
 
+- [ ] Fix Spotify conversion, visible errors, and reliable file delivery; verify regression tests and browser downloads.
+
 - [x] Normalize all plugin metadata and scan it on every catalog request.
 - [x] Replace static public, documentation, and admin catalogs with the live response.
 - [x] Verify addition/removal/restoration locally, documentation, 18 tests, and production build.

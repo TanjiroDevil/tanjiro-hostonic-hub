@@ -1,7 +1,8 @@
 // Spotify → SaveTube MP3 downloader (CommonJS for unified dispatcher)
 const axios = require("axios");
 const crypto = require("crypto");
-const { finished } = require("stream/promises");
+const { pipeline } = require("stream/promises");
+const { youtubeV2 } = require("./ytdl.js");
 
 class SaveTubeEngine {
   constructor() {
@@ -40,6 +41,9 @@ class SaveTubeEngine {
     const info = await this.is.post(`https://${cdn.data}/v2/info`, {
       url: `https://www.youtube.com/watch?v=${id}`,
     });
+    if (info.data?.status === false || typeof info.data?.data !== "string") {
+      throw new Error(info.data?.message || "SaveTube returned no audio information.");
+    }
     const dec = await this.decrypt(info.data.data);
     const dl = await this.is.post(`https://${cdn.data}/download`, {
       id,
@@ -47,6 +51,7 @@ class SaveTubeEngine {
       quality: "128",
       key: dec.key,
     });
+    if (!dl.data?.data?.downloadUrl) throw new Error("SaveTube returned no MP3 URL.");
     return dl.data.data.downloadUrl;
   }
 }
@@ -289,19 +294,24 @@ async function streamMp3(downloadUrl, res, filename) {
     maxRedirects: 5,
   });
 
+  const type = String(upstream.headers["content-type"] || "").toLowerCase();
+  if (!type.startsWith("audio/") && !type.includes("application/octet-stream")) {
+    upstream.data.destroy();
+    throw new Error("خدمة التحويل لم تُرجع ملف صوت صالحاً. حاول مجدداً لاحقاً.");
+  }
+
   const safe = safeFilename(filename);
   res.statusCode = 200;
-  res.setHeader("Content-Type", upstream.headers["content-type"] || "audio/mpeg");
+  res.setHeader("Content-Type", "audio/mpeg");
   if (upstream.headers["content-length"]) {
     res.setHeader("Content-Length", upstream.headers["content-length"]);
   }
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename="${safe}.mp3"; filename*=UTF-8''${encodeURIComponent(safe)}.mp3`
+    `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, "_")}.mp3"; filename*=UTF-8''${encodeURIComponent(safe)}.mp3`
   );
   res.setHeader("Cache-Control", "no-store");
-  upstream.data.pipe(res);
-  return finished(upstream.data);
+  return pipeline(upstream.data, res);
 }
 
 async function metadataFromSpotify(trackId) {
@@ -341,7 +351,7 @@ module.exports = {
   category: 'download',
   path: '/api/download/spotify',
   description:
-    "تحميل أغنية كـ MP3 عبر محرك SaveTube. يقبل title+artist (مفضّل) أو رابط/ID أغنية Spotify.",
+    "تحميل أغنية كـ MP3 عبر محرك YouTube مع SaveTube كبديل. يقبل title+artist (مفضّل) أو رابط/ID أغنية Spotify.",
   method: "GET",
   parameters: [
     { name: "title", required: false, description: "اسم الأغنية." },
@@ -435,12 +445,21 @@ module.exports = {
       }
 
       const youtubeVideoUrl = `https://www.youtube.com/watch?v=${videoId}`;
-      const st = new SaveTubeEngine();
-      const finalMp3Url = await st.getDownloadUrl(youtubeVideoUrl);
+      let finalMp3Url;
+      try {
+        // Reuse the exact converter used by /api/download/ytdl, without an HTTP loopback.
+        finalMp3Url = (await youtubeV2(youtubeVideoUrl, "mp3")).download;
+      } catch {
+        try {
+          finalMp3Url = await new SaveTubeEngine().getDownloadUrl(youtubeVideoUrl);
+        } catch {
+          return res.status(502).json({ status: "error", message: "خدمات تحويل الصوت غير متاحة لهذه الأغنية حالياً. حاول مجدداً لاحقاً." });
+        }
+      }
       if (!finalMp3Url) throw new Error("فشل توليد رابط التحميل.");
 
       if (wantsBlob) {
-        return streamMp3(
+        return await streamMp3(
           finalMp3Url,
           res,
           `${finalTitle}${finalArtist ? " - " + finalArtist : ""}`
@@ -457,6 +476,10 @@ module.exports = {
         dev: "Tanjiro ✨",
       });
     } catch (error) {
+      if (res.headersSent || res.destroyed) {
+        if (!res.destroyed) res.destroy(error);
+        return;
+      }
       return res
         .status(500)
         .json({ status: "error", message: error.message || String(error) });

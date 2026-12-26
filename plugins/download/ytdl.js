@@ -8,6 +8,7 @@ async function youtubeV2(url, format) {
   data.append("subscribed", "false");
 
   const r = await fetch("https://s57.notube.net/recover_weight.php", {
+    signal: AbortSignal.timeout(25000),
     method: "POST",
     headers: {
       "User-Agent":
@@ -20,6 +21,7 @@ async function youtubeV2(url, format) {
     },
     body: data,
   });
+  if (!r.ok) throw new Error(`YouTube converter returned HTTP ${r.status}.`);
   const json = await r.json();
   if (json.error || !json.url_mp4_youtube)
     throw new Error(json.error || "Failed to extract download URL.");
@@ -64,4 +66,5 @@ module.exports = {
       return res.status(500).json({ status: false, error: e.message });
     }
   },
+  youtubeV2,
 };

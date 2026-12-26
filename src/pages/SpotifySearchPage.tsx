@@ -3,6 +3,7 @@ import { Search, Music, ExternalLink, Loader2, Play, Download, Check } from 'luc
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { SectionBackground } from '../components/SectionBackground';
+import { fetchSpotifyAudio, saveSpotifyAudio } from '../lib/spotify-download';
 
 interface Track {
   id: string;
@@ -38,11 +39,14 @@ export function SpotifySearchPage() {
   const [totalResults, setTotalResults] = useState(0);
   const [downloading, setDownloading] = useState<Record<string, 'loading' | 'done'>>({});
   const [isPreparing, setIsPreparing] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [readyFiles, setReadyFiles] = useState<Record<string, Blob>>({});
 
   const handleDownload = async (track: Track) => {
     if (downloading[track.id]) return;
     setDownloading((p) => ({ ...p, [track.id]: 'loading' }));
     setIsPreparing(true);
+    setDownloadError(null);
     const loadingToast = toast.loading('جاري تحضير ملف الصوت...');
     try {
       const dlParams = new URLSearchParams({
@@ -52,26 +56,16 @@ export function SpotifySearchPage() {
         duration_ms: String(track.duration_ms || 0),
         format: 'blob',
       });
-      const res = await fetch(`/api/download/spotify?${dlParams.toString()}`);
-      if (!res.ok) throw new Error('fail');
+      const blob = await fetchSpotifyAudio(dlParams);
       const safeName = `${track.name} - ${track.artist}`
         .replace(/[\\/:*?"<>|]+/g, '')
         .trim();
 
-      const blob = await res.blob();
-      if (!blob.size) throw new Error('empty audio');
-      const blobUrl = URL.createObjectURL(blob);
-
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = `${safeName}.mp3`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      setReadyFiles((p) => ({ ...p, [track.id]: blob }));
+      if (!window.matchMedia('(pointer: coarse)').matches) saveSpotifyAudio(blob, safeName);
 
       toast.dismiss(loadingToast);
-      toast.success('تم التحميل بنجاح ✅');
+      toast.success('ملف الصوت جاهز. اضغط حفظ MP3 إذا لم يبدأ التحميل.');
       setDownloading((p) => ({ ...p, [track.id]: 'done' }));
       setTimeout(() => {
         setDownloading((p) => {
@@ -80,9 +74,11 @@ export function SpotifySearchPage() {
           return next;
         });
       }, 2500);
-    } catch {
+    } catch (err) {
       toast.dismiss(loadingToast);
-      toast.error('عذراً، السيرفر مشغول حالياً');
+      const message = err instanceof Error ? err.message : 'تعذر تحميل الأغنية. حاول مجدداً.';
+      setDownloadError(message);
+      toast.error(message);
       setDownloading((p) => {
         const next = { ...p };
         delete next[track.id];
@@ -223,6 +219,11 @@ export function SpotifySearchPage() {
 
       {/* Results */}
       <section className="relative container mx-auto px-4 pb-24">
+        {downloadError && (
+          <div role="alert" className="max-w-4xl mx-auto bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl px-4 py-3 mb-6">
+            {downloadError}
+          </div>
+        )}
         {error && (
           <div className="max-w-4xl mx-auto bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl px-4 py-3 mb-6" data-state="error">
             {error}
@@ -339,6 +340,16 @@ export function SpotifySearchPage() {
                           </>
                         )}
                       </button>
+                      {readyFiles[track.id] && (
+                        <button
+                          type="button"
+                          onClick={() => saveSpotifyAudio(readyFiles[track.id], `${track.name} - ${track.artist}`)}
+                          className="mt-2 w-full rounded-lg border border-green-500/40 px-4 py-2 text-sm text-green-300 hover:bg-green-500/10 transition-all"
+                          aria-label={`Save MP3 ${track.name}`}
+                        >
+                          حفظ MP3
+                        </button>
+                      )}
                     </div>
                   </motion.article>
                 ))}
