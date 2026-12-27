@@ -15,7 +15,7 @@ class SaveTubeEngine {
         origin: "https://yt.savetube.me",
         "user-agent": "Mozilla/5.0 (Android 15; Mobile)",
       },
-      timeout: 20000,
+      timeout: 90000,
     });
   }
 
@@ -308,7 +308,7 @@ async function streamMp3(downloadUrl, res, filename) {
       Accept: "audio/mpeg,audio/*,*/*",
       Referer: "https://www.youtube.com/",
     },
-    timeout: 30000,
+    timeout: 90000,
     maxRedirects: 5,
   });
 
