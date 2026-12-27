@@ -33,7 +33,8 @@ async function ytmp3(bitrate, mode, url) {
     title: v?.filename,
     url: v?.url,
     progressUrl: v?.progressUrl || null,
-    size: v?.size || null
+    size: v?.size || null,
+    raw: v
   };
 }
 
@@ -62,7 +63,8 @@ module.exports = {
     try {
       const data = await ytmp3(bitrate, 'audio', url);
       if (!data.url && !data.progressUrl) {
-        return res.status(502).json({ status: false, error: 'الخدمة لم ترجع رابط تحميل.' });
+        // وضع التشخيص: نرجع رد الخدمة الخام عشان نعرف شكل ردها الفعلي
+        return res.status(502).json({ status: false, error: 'الخدمة لم ترجع رابط تحميل.', raw: data.raw });
       }
       return res.status(200).json({
         status: true,
