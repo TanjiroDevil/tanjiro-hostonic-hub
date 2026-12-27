@@ -1,86 +1,82 @@
-// تحميل MP3 من يوتيوب عبر ytmp3.gg (نفس الهيدرز والكوكيز الأصلية بدون أي تعديل)
-// ملف: plugins/download/ytmp3.js
-const axios = require('axios');
+// تحميل من يوتيوب (MP3/MP4) عبر خدمة all-download-media-v2
+// ملف: plugins/download/ytdl.js
 
-async function ytmp3(bitrate, mode, url) {
-  const headers = {
-    'accept': 'application/json',
-    'accept-language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
-    'content-type': 'application/json',
-    'origin': 'https://ytmp3.gg',
-    'priority': 'u=1, i',
-    'referer': 'https://ytmp3.gg/',
-    'sec-ch-ua': '"Google Chrome";v="143", "Chromium";v="143", "Not A(Brand";v="24"',
-    'sec-ch-ua-mobile': '?1',
-    'sec-ch-ua-platform': '"Android"',
-    'sec-fetch-dest': 'empty',
-    'sec-fetch-mode': 'cors',
-    'sec-fetch-site': 'cross-site',
-    'user-agent': 'Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
-  };
+const NEZUKO_API = "https://api.nezuko-wa.web.id/api/download/all-download-media-v2";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-  const { data: v } = await axios.post('https://hub.y2mp3.co/', {
-    audioBitrate: bitrate,
-    audioFormat: "mp3",
-    brandName: "ytmp3.gg",
-    downloadMode: mode,
-    url: url
-  }, {
-    headers
+async function nezukoResolve(videoUrl, format) {
+  // أول طلب: يجيب الجودات المتاحة
+  const list = await fetch(`${NEZUKO_API}?url=${encodeURIComponent(videoUrl)}`, {
+    signal: AbortSignal.timeout(60000),
+    headers: { Accept: "application/json", "User-Agent": UA },
   });
+  if (!list.ok) throw new Error(`الخدمة ردت HTTP ${list.status}`);
+  const data = await list.json();
+  if (!data || data.success !== true) throw new Error(data?.message || "فشل تحليل الرابط.");
+
+  let qualityId = "";
+  if (format === "mp3") {
+    const audios = Array.isArray(data.audios) ? data.audios : [];
+    if (!audios.length || !audios[0]?.id) throw new Error("لا توجد صيغة صوتية لهذا الرابط.");
+    qualityId = String(audios[0].id);
+  } else {
+    const videos = Array.isArray(data.videos) ? data.videos : [];
+    if (!videos.length || !videos[0]?.id) throw new Error("لا توجد صيغة فيديو لهذا الرابط.");
+    qualityId = String(videos[0].id);
+  }
+
+  // ثاني طلب: يجيب رابط التحميل المباشر
+  const dl = await fetch(
+    `${NEZUKO_API}?url=${encodeURIComponent(videoUrl)}&quality=${encodeURIComponent(qualityId)}`,
+    {
+      signal: AbortSignal.timeout(180000),
+      headers: { Accept: "application/json", "User-Agent": UA },
+    }
+  );
+  if (!dl.ok) throw new Error(`الخدمة ردت HTTP ${dl.status} عند جلب رابط التحميل.`);
+  const out = await dl.json();
+  if (!out || out.success !== true || !out.download_url)
+    throw new Error("تعذر الحصول على رابط التحميل المباشر.");
 
   return {
-    title: v?.filename,
-    url: v?.url,
-    progressUrl: v?.progressUrl || null,
-    size: v?.size || null,
-    raw: v
+    title: data.info?.title || "YouTube Media",
+    format,
+    download: out.download_url,
   };
 }
 
 module.exports = {
-  name: 'ytmp3',
+  name: 'ytdl',
   category: 'download',
-  path: '/api/download/ytmp3',
-  description: 'تحميل الصوت MP3 من رابط يوتيوب عبر ytmp3.gg.',
-  method: 'GET',
+  path: '/api/download/ytdl',
+  description: "YouTube downloader (mp3/mp4 عبر all-download-media-v2).",
+  method: "GET",
   parameters: [
-    { name: 'url', required: true, description: 'رابط فيديو يوتيوب.' },
-    { name: 'bitrate', required: false, description: 'جودة الصوت، الافتراضي 128.' }
+    { name: "mp3url", required: false, description: "رابط فيديو يوتيوب لتحويله إلى MP3." },
+    { name: "mp4url", required: false, description: "رابط فيديو يوتيوب لتحويله إلى MP4." },
   ],
   handler: async (req, res) => {
     const q = req.query || {};
-    const url = (q.url || '').toString().trim();
-    const bitrate = (q.bitrate || '128').toString().trim();
-
-    if (!url) {
+    const { mp3url, mp4url } = q;
+    let videoUrl = "";
+    let format = "";
+    if (mp3url) { videoUrl = mp3url; format = "mp3"; }
+    else if (mp4url) { videoUrl = mp4url; format = "mp4"; }
+    if (!videoUrl)
       return res.status(200).json({
-        status: 'Online',
-        usage: '?url=YOUTUBE_LINK&bitrate=128'
+        status: "Online",
+        usage: { audio: "?mp3url=LINK", video: "?mp4url=LINK" },
       });
-    }
-
     try {
-      const data = await ytmp3(bitrate, 'audio', url);
-      if (!data.url && !data.progressUrl) {
-        // وضع التشخيص: نرجع رد الخدمة الخام عشان نعرف شكل ردها الفعلي
-        return res.status(502).json({ status: false, error: 'الخدمة لم ترجع رابط تحميل.', raw: data.raw });
-      }
+      const result = await nezukoResolve(videoUrl, format);
       return res.status(200).json({
         status: true,
-        result: {
-          title: data.title,
-          mp3: data.url,
-          progressUrl: data.progressUrl,
-          size: data.size
-        }
+        result: { type: format === "mp4" ? "Video (MP4)" : "Audio (MP3)", ...result },
       });
     } catch (e) {
-      const status = e.response?.status;
-      return res.status(502).json({
-        status: false,
-        error: `فشل التحويل${status ? ` (HTTP ${status} من الخدمة)` : ''}: ${e.message}`
-      });
+      return res.status(500).json({ status: false, error: e.message });
     }
-  }
+  },
+  nezukoResolve,
 };
