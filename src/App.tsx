@@ -1,6 +1,7 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { LandingPage } from './pages/LandingPage';
 import { HomePage } from './pages/HomePage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { APIsPage } from './pages/APIsPage';
@@ -45,6 +46,28 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
   return <>{children}</>;
 }
 
+// The root path is the only public page: a guest gets the landing page, a
+// signed-in user gets the app shell. Every other path still requires a session
+// and is redirected to /auth, exactly as before.
+function RootShell() {
+  const [user, loading] = useAuthState(auth);
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return location.pathname === '/' ? <LandingPage /> : <Navigate to="/auth" replace />;
+  }
+
+  return <Layout />;
+}
+
 function App() {
   return (
     <Routes>
@@ -66,14 +89,7 @@ function App() {
       </Route>
 
       {/* Regular User Routes */}
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <Layout />
-          </ProtectedRoute>
-        }
-      >
+      <Route path="/" element={<RootShell />}>
         <Route index element={<HomePage />} />
         <Route path="features" element={<FeaturesPage />} />
         <Route path="apis" element={<APIsPage />} />

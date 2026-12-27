@@ -18,3 +18,49 @@
     animation: fadeIn 0.3s ease-in-out;
   }
 }
+
+/* Landing page primary call to action: a soft light sweep plus a blue glow. */
+@keyframes ctaShimmer {
+  0% {
+    transform: translateX(-130%);
+  }
+  55%,
+  100% {
+    transform: translateX(230%);
+  }
+}
+
+.cta-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: ctaShimmer 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.cta-glow {
+  box-shadow: 0 10px 30px -12px rgba(37, 99, 235, 0.9);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.cta-glow:hover {
+  box-shadow: 0 16px 40px -12px rgba(37, 99, 235, 1);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-shimmer::after {
+    animation: none;
+  }
+  .cta-glow {
+    transition: none;
+  }
+}
