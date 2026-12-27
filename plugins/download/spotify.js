@@ -396,14 +396,14 @@ module.exports = {
   category: 'download',
   path: '/api/download/spotify',
   description:
-    "تحميل أغنية كـ MP3 عبر محرك YouTube مع SaveTube كبديل. يقبل title+artist (مفضّل) أو رابط/ID أغنية Spotify.",
+    "Download a song as MP3 through the YouTube engine, with SaveTube as a fallback. Accepts title+artist (preferred) or a Spotify track URL or ID.",
   method: "GET",
   parameters: [
-    { name: "title", required: false, description: "اسم الأغنية." },
-    { name: "artist", required: false, description: "اسم الفنان." },
-    { name: "url", required: false, description: "رابط أو ID أغنية Spotify." },
-    { name: "duration_ms", required: false, description: "مدة الأغنية للمطابقة الدقيقة." },
-    { name: "format", required: false, description: "استخدم blob لإرجاع ملف MP3 مباشرة." },
+    { name: "title", required: false, description: "Song title." },
+    { name: "artist", required: false, description: "Artist name." },
+    { name: "url", required: false, description: "Spotify track URL or ID." },
+    { name: "duration_ms", required: false, description: "Track duration in milliseconds, for exact matching." },
+    { name: "format", required: false, description: "Set to blob to return the MP3 file directly." },
   ],
   handler: async (req, res) => {
     let queryParams = req.query || {};

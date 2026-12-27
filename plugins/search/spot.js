@@ -17,12 +17,12 @@ module.exports = {
   category: 'search',
   path: '/api/search/spot',
   description:
-    "بحث عن الأغاني (اسم/فنان) عبر iTunes Public Search API — بدون مفاتيح.",
+    "Search songs by title or artist through the iTunes public search API, no key required.",
   method: "GET",
   parameters: [
-    { name: "q", required: true, description: "كلمة البحث (اسم الأغنية)." },
-    { name: "artist", required: false, description: "اسم الفنان لتضييق النتائج." },
-    { name: "limit", required: false, description: "عدد النتائج (1-50). الافتراضي 10." },
+    { name: "q", required: true, description: "Search term (song name)." },
+    { name: "artist", required: false, description: "Artist name to narrow the results." },
+    { name: "limit", required: false, description: "Number of results (1-50). Defaults to 10." },
   ],
   handler: async (req, res) => {
     const q = (req.query && (req.query.q || req.query.query)) || "";

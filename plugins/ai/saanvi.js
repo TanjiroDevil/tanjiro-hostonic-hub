@@ -47,7 +47,7 @@ module.exports = {
   path: '/api/ai/saanvi',
   description: "Saanvi AI chat (streaming aggregated).",
   method: "GET",
-  parameters: [{ name: "q", required: true, description: "النص." }],
+  parameters: [{ name: "q", required: true, description: "The text to send." }],
   handler: async (req, res) => {
     const q = req.query || {};
     const text = q.q || q.text || q.prompt;

@@ -50,11 +50,11 @@ module.exports = {
   name: 'ytdl',
   category: 'download',
   path: '/api/download/ytdl',
-  description: "YouTube downloader (mp3/mp4 عبر all-download-media-v2).",
+  description: "YouTube downloader (mp3/mp4) powered by all-download-media-v2.",
   method: "GET",
   parameters: [
-    { name: "mp3url", required: false, description: "رابط فيديو يوتيوب لتحويله إلى MP3." },
-    { name: "mp4url", required: false, description: "رابط فيديو يوتيوب لتحويله إلى MP4." },
+    { name: "mp3url", required: false, description: "YouTube video URL to convert to MP3." },
+    { name: "mp4url", required: false, description: "YouTube video URL to convert to MP4." },
   ],
   handler: async (req, res) => {
     const q = req.query || {};

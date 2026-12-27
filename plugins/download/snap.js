@@ -82,7 +82,7 @@ module.exports = {
   path: '/api/download/snap',
   description: "Snaptube downloader (Facebook/Instagram/TikTok).",
   method: "GET",
-  parameters: [{ name: "url", required: true, description: "رابط الفيديو." }],
+  parameters: [{ name: "url", required: true, description: "Video URL." }],
   handler: async (req, res) => {
     const url = (req.query && req.query.url) || (req.body && req.body.url);
     if (!url)

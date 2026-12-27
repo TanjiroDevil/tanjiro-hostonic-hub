@@ -90,7 +90,7 @@ module.exports.handler = async (req, res) => {
 module.exports.name = 'gpt-5-mini';
 module.exports.category = 'ai';
 module.exports.path = '/api/ai/gpt-5-mini';
-module.exports.description = 'إجابات سريعة وذكية مع نموذج GPT-5 Mini الخفيف والمستقر';
+module.exports.description = "Quick, smart answers from the lightweight GPT-5 Mini model.";
 module.exports.parameters = [{ name: 'prompt', required: true, description: 'The question or text to send to the model.' }];
 module.exports.method = 'GET';
 

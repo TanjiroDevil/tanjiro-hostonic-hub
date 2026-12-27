@@ -80,7 +80,7 @@ module.exports.handler = async (req, res) => {
 module.exports.name = 'Qwen-2.5-72B';
 module.exports.category = 'ai';
 module.exports.path = '/api/ai/Qwen-2.5-72B';
-module.exports.description = 'إجابات ذكية وموسعة باستخدام نموذج Qwen-2.5-72B المتطور من شركة Alibaba';
+module.exports.description = "Smart, detailed answers powered by Alibaba's Qwen-2.5-72B model.";
 module.exports.parameters = [{ name: 'prompt', required: true, description: 'The question or text to send to the model.' }];
 module.exports.method = 'GET';
 

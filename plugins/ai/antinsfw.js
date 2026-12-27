@@ -7,7 +7,7 @@ module.exports = {
   description: "Anti-NSFW image classifier (Nyckel).",
   method: "GET",
   parameters: [
-    { name: "imageUrl", required: true, description: "رابط الصورة المراد فحصها." },
+    { name: "imageUrl", required: true, description: "URL of the image to check." },
   ],
   handler: async (req, res) => {
     const imageUrl = (req.query && req.query.imageUrl) || (req.body && req.body.imageUrl);

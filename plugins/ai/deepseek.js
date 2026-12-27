@@ -90,7 +90,7 @@ module.exports.handler = async (req, res) => {
 module.exports.name = 'deepseek';
 module.exports.category = 'ai';
 module.exports.path = '/api/ai/deepseek';
-module.exports.description = 'إجابات برمجية ومنطقية فائقة السرعة مع نموذج DeepSeek V4 الفلاشي اللانهائي';
+module.exports.description = "Fast, logic and code focused answers from the DeepSeek V4 Flash model.";
 module.exports.parameters = [{ name: 'prompt', required: true, description: 'The question or text to send to the model.' }];
 module.exports.method = 'GET';
 

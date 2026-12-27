@@ -200,11 +200,11 @@ module.exports = {
   category: 'search',
   path: '/api/search/lyrics',
   description:
-    "البحث عن كلمات الأغاني عبر LRCLIB مع مطابقة العنوان والفنان واختيار أفضل نتيجة بدل أول نتيجة.",
+    "Search song lyrics on LRCLIB, matching the title and artist and picking the best result instead of the first one.",
   method: "GET",
   parameters: [
-    { name: "q", required: true, description: "اسم الأغنية (ويفضل مع الفنان)." },
-    { name: "artist", required: false, description: "اسم الفنان لدقة أعلى في المطابقة." },
+    { name: "q", required: true, description: "Song name (adding the artist helps)." },
+    { name: "artist", required: false, description: "Artist name for a more accurate match." },
   ],
   handler: async (req, res) => {
     const q = req.query || {};

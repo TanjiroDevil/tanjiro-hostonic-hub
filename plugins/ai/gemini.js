@@ -99,8 +99,8 @@ module.exports.handler = handler;
 Object.defineProperty(module.exports, 'name', { value: 'gemini', configurable: true });
 module.exports.category = 'ai';
 module.exports.path = '/api/ai/gemini';
-module.exports.description = 'إجابات ذكية وسريعة باستخدام نموذج Gemini من Google';
+module.exports.description = "Fast, smart answers using Google's Gemini model.";
 module.exports.method = 'GET';
-module.exports.parameters = [{ name: 'prompt', required: true, description: 'السؤال أو النص المطلوب.' }];
+module.exports.parameters = [{ name: 'prompt', required: true, description: "The question or text to send." }];
 
 module.exports.parseGeminiResponse = parseGeminiResponse;

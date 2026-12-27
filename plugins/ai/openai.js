@@ -27,7 +27,7 @@ module.exports = {
   path: '/api/ai/openai',
   description: "AI4Chat OpenAI proxy.",
   method: "GET",
-  parameters: [{ name: "q", required: true, description: "السؤال." }],
+  parameters: [{ name: "q", required: true, description: "The question." }],
   handler: async (req, res) => {
     const q = req.query || {};
     const prompt = q.q || q.prompt || q.text;
