@@ -3,7 +3,6 @@ import { Search, Music, ExternalLink, Loader2, Play, Download, Check } from 'luc
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { SectionBackground } from '../components/SectionBackground';
-import { fetchSpotifyAudio, saveSpotifyAudio } from '../lib/spotify-download';
 
 interface Track {
   id: string;
@@ -40,53 +39,28 @@ export function SpotifySearchPage() {
   const [downloading, setDownloading] = useState<Record<string, 'loading' | 'done'>>({});
   const [isPreparing, setIsPreparing] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [readyFiles, setReadyFiles] = useState<Record<string, Blob>>({});
 
-  const handleDownload = async (track: Track) => {
-    if (downloading[track.id]) return;
-    setDownloading((p) => ({ ...p, [track.id]: 'loading' }));
-    setIsPreparing(true);
-    setDownloadError(null);
-    const loadingToast = toast.loading('جاري تحضير ملف الصوت...');
-    try {
-      const dlParams = new URLSearchParams({
-        title: track.name,
-        artist: track.artist,
-        url: track.url,
-        duration_ms: String(track.duration_ms || 0),
-        format: 'blob',
-      });
-      const blob = await fetchSpotifyAudio(dlParams);
-      const safeName = `${track.name} - ${track.artist}`
-        .replace(/[\\/:*?"<>|]+/g, '')
-        .trim();
+  const handleDownload = (track: Track) => {
+    // تحميل مباشر عبر المتصفح: يظهر في التنزيلات فوراً ويمكن إلغاؤه من هناك
+    const dlParams = new URLSearchParams({
+      title: track.name,
+      artist: track.artist,
+      url: track.url,
+      duration_ms: String(track.duration_ms || 0),
+      format: 'blob',
+    });
+    const safeName = `${track.name} - ${track.artist}`
+      .replace(/[\\/:*?"<>|]+/g, '')
+      .trim();
 
-      setReadyFiles((p) => ({ ...p, [track.id]: blob }));
-      if (!window.matchMedia('(pointer: coarse)').matches) saveSpotifyAudio(blob, safeName);
+    const a = document.createElement('a');
+    a.href = `/api/download/spotify?${dlParams.toString()}`;
+    a.download = `${safeName}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
 
-      toast.dismiss(loadingToast);
-      toast.success('ملف الصوت جاهز. اضغط حفظ MP3 إذا لم يبدأ التحميل.');
-      setDownloading((p) => ({ ...p, [track.id]: 'done' }));
-      setTimeout(() => {
-        setDownloading((p) => {
-          const next = { ...p };
-          delete next[track.id];
-          return next;
-        });
-      }, 2500);
-    } catch (err) {
-      toast.dismiss(loadingToast);
-      const message = err instanceof Error ? err.message : 'تعذر تحميل الأغنية. حاول مجدداً.';
-      setDownloadError(message);
-      toast.error(message);
-      setDownloading((p) => {
-        const next = { ...p };
-        delete next[track.id];
-        return next;
-      });
-    } finally {
-      setIsPreparing(false);
-    }
+    toast.success('بدأ التحميل، تابعه من التنزيلات في متصفحك.');
   };
 
   const handleSearch = async (e: FormEvent) => {
@@ -340,16 +314,6 @@ export function SpotifySearchPage() {
                           </>
                         )}
                       </button>
-                      {readyFiles[track.id] && (
-                        <button
-                          type="button"
-                          onClick={() => saveSpotifyAudio(readyFiles[track.id], `${track.name} - ${track.artist}`)}
-                          className="mt-2 w-full rounded-lg border border-green-500/40 px-4 py-2 text-sm text-green-300 hover:bg-green-500/10 transition-all"
-                          aria-label={`Save MP3 ${track.name}`}
-                        >
-                          حفظ MP3
-                        </button>
-                      )}
                     </div>
                   </motion.article>
                 ))}
