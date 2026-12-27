@@ -2,7 +2,7 @@
 const axios = require("axios");
 const crypto = require("crypto");
 const { pipeline } = require("stream/promises");
-const { youtubeV2 } = require("./ytdl.js");
+const { nezukoResolve } = require("./ytdl.js");
 
 class SaveTubeEngine {
   constructor() {
@@ -286,7 +286,7 @@ function safeFilename(value) {
 async function convertWithRetry(youtubeVideoUrl, attempts = 3) {
   // جرب كل خدمة أكثر من مرة، لأن المحولات الخارجية متذبذبة
   const services = [
-    () => youtubeV2(youtubeVideoUrl, "mp3").then((r) => r.download),
+    () => nezukoResolve(youtubeVideoUrl, "mp3").then((r) => r.download),
     () => new SaveTubeEngine().getDownloadUrl(youtubeVideoUrl),
   ];
   for (let round = 0; round < attempts; round++) {
