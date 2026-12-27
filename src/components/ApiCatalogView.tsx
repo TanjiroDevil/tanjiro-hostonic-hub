@@ -7,7 +7,7 @@ import { useApiCatalog } from "../hooks/use-api-catalog";
 import { SectionBackground } from "./SectionBackground";
 import { PlaygroundModal } from "./PlaygroundModal";
 
-export function ApiCatalogView({ title = "TanjiroDev APIs", admin = false }: { title?: string; admin?: boolean }) {
+export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { title?: string; admin?: boolean }) {
   const { data, isPending, isError, error, isFetching, refetch } = useApiCatalog();
   const [params, setParams] = useSearchParams();
   const [testingPath, setTestingPath] = useState<string | null>(null);

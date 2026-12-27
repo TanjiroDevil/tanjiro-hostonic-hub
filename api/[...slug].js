@@ -75,7 +75,7 @@ function setCors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  res.setHeader("X-Powered-By", "Tanjiro-Engine");
+  res.setHeader("X-Powered-By", "Hostonic");
 }
 
 function parseSlug(req) {
@@ -222,7 +222,7 @@ module.exports = async function handler(req, res) {
     JSON.stringify(
       {
         success: true,
-        message: "Tanjiro Unified API",
+        message: "Hostonic Unified API",
         endpoints: ["/api/list", "/api/system-info", "/api/{category}/{name}"],
       },
       null,
