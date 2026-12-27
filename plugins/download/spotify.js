@@ -283,12 +283,30 @@ function safeFilename(value) {
     .slice(0, 120) || "spotify-track";
 }
 
+async function convertWithRetry(youtubeVideoUrl, attempts = 3) {
+  // جرب كل خدمة أكثر من مرة، لأن المحولات الخارجية متذبذبة
+  const services = [
+    () => youtubeV2(youtubeVideoUrl, "mp3").then((r) => r.download),
+    () => new SaveTubeEngine().getDownloadUrl(youtubeVideoUrl),
+  ];
+  for (let round = 0; round < attempts; round++) {
+    for (const svc of services) {
+      try {
+        const url = await svc();
+        if (url) return url;
+      } catch {}
+    }
+  }
+  return null;
+}
+
 async function streamMp3(downloadUrl, res, filename) {
   const upstream = await axios.get(downloadUrl, {
     responseType: "stream",
     headers: {
       "User-Agent": UA_DL,
       Accept: "audio/mpeg,audio/*,*/*",
+      Referer: "https://www.youtube.com/",
     },
     timeout: 30000,
     maxRedirects: 5,
@@ -341,6 +359,31 @@ async function metadataFromSpotify(trackId) {
       artist: artistNames.join(", "),
       cover: coverMatch ? coverMatch[1] : "",
     };
+  } catch {
+    return null;
+  }
+}
+
+async function metadataFromApple(url) {
+  try {
+    const r = await axios.get(url, {
+      headers: { "User-Agent": UA_DL, "Accept-Language": "en-US,en;q=0.9" },
+      timeout: 15000,
+    });
+    const html = r.data;
+    const ld = html.match(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/);
+    if (ld) {
+      try {
+        const data = JSON.parse(ld[1]);
+        const audio = data.audio || data;
+        const name = audio.name || data.name;
+        const artist = (audio.byArtist && audio.byArtist.name) || (data.byArtist && data.byArtist.name) || "";
+        if (name) return { title: name, artist, cover: "" };
+      } catch {}
+    }
+    const t = html.match(/<meta property="og:title" content="([^"]+)"/);
+    if (t) return { title: t[1].replace(/\s*-\s*Song by.*$/i, ""), artist: "", cover: "" };
+    return null;
   } catch {
     return null;
   }
@@ -402,7 +445,7 @@ module.exports = {
       return res.status(200).json({
         title: "Spotify SaveTube MP3 Downloader API",
         status: "Online ✅",
-        usage: "?title=NAME&artist=OPTIONAL   أو   ?url=SPOTIFY_URL",
+        usage: "?title=NAME&artist=OPTIONAL   أو   ?url=SPOTIFY_OR_APPLE_MUSIC_URL",
         dev: "Tanjiro ✨",
       });
     }
@@ -413,27 +456,38 @@ module.exports = {
       let cover = "";
 
       if (!finalTitle && trackUrl) {
-        const idMatch = trackUrl.match(/track[/:]([a-zA-Z0-9]{22})/);
-        const trackId = idMatch
-          ? idMatch[1]
-          : /^[a-zA-Z0-9]{22}$/.test(trackUrl)
-          ? trackUrl
-          : "";
-        if (!trackId) {
-          return res.status(400).json({
-            status: "error",
-            message: "أدخل title أو رابط/ID أغنية Spotify صالح.",
-          });
-        }
-        const meta = await metadataFromSpotify(trackId);
-        if (!meta) {
-          return res.status(400).json({
-            status: "error",
-            message: "فشل استخراج بيانات الأغنية من Spotify.",
-          });
+        let meta = null;
+        if (/music\.apple\.com\//.test(trackUrl)) {
+          meta = await metadataFromApple(trackUrl);
+          if (!meta) {
+            return res.status(400).json({
+              status: "error",
+              message: "فشل استخراج بيانات الأغنية من Apple Music.",
+            });
+          }
+        } else {
+          const idMatch = trackUrl.match(/track[/:]([a-zA-Z0-9]{22})/);
+          const trackId = idMatch
+            ? idMatch[1]
+            : /^[a-zA-Z0-9]{22}$/.test(trackUrl)
+            ? trackUrl
+            : "";
+          if (!trackId) {
+            return res.status(400).json({
+              status: "error",
+              message: "أدخل title أو رابط أغنية Spotify / Apple Music صالح.",
+            });
+          }
+          meta = await metadataFromSpotify(trackId);
+          if (!meta) {
+            return res.status(400).json({
+              status: "error",
+              message: "فشل استخراج بيانات الأغنية من Spotify.",
+            });
+          }
         }
         finalTitle = meta.title;
-        finalArtist = meta.artist;
+        finalArtist = meta.artist || finalArtist;
         cover = meta.cover;
       }
 
@@ -445,18 +499,10 @@ module.exports = {
       }
 
       const youtubeVideoUrl = `https://www.youtube.com/watch?v=${videoId}`;
-      let finalMp3Url;
-      try {
-        // Reuse the exact converter used by /api/download/ytdl, without an HTTP loopback.
-        finalMp3Url = (await youtubeV2(youtubeVideoUrl, "mp3")).download;
-      } catch {
-        try {
-          finalMp3Url = await new SaveTubeEngine().getDownloadUrl(youtubeVideoUrl);
-        } catch {
-          return res.status(502).json({ status: "error", message: "خدمات تحويل الصوت غير متاحة لهذه الأغنية حالياً. حاول مجدداً لاحقاً." });
-        }
+      const finalMp3Url = await convertWithRetry(youtubeVideoUrl, 3);
+      if (!finalMp3Url) {
+        return res.status(502).json({ status: "error", message: "خدمات تحويل الصوت غير متاحة لهذه الأغنية حالياً. حاول مجدداً لاحقاً." });
       }
-      if (!finalMp3Url) throw new Error("فشل توليد رابط التحميل.");
 
       if (wantsBlob) {
         return await streamMp3(
