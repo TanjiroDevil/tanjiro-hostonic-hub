@@ -1,70 +1,116 @@
-// Uses global fetch (Node 18+).
+// تحميل MP3 من يوتيوب عبر cobalt (بنية بلجن الموقع الموحدة)
+// ملف: plugins/download/ytmp3.js
+const axios = require("axios");
 
-async function youtubeV2(url, format) {
-  const data = new URLSearchParams();
-  data.append("url", url);
-  data.append("format", format);
-  data.append("lang", "en");
-  data.append("subscribed", "false");
+const UA =
+  "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
-  const r = await fetch("https://s57.notube.net/recover_weight.php", {
-    signal: AbortSignal.timeout(900000),
-    method: "POST",
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36",
-      Accept: "application/json, text/javascript, */*; q=0.01",
-      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-      Origin: "https://notube.net",
-      Referer: "https://notube.net/",
-      "X-Requested-With": "XMLHttpRequest",
-    },
-    body: data,
+function extractVideoId(url) {
+  const rx = /^.*(?:(?:youtu\.be\/|v\/|vi\/|u\/\w\/|embed\/|shorts\/)|(?:(?:watch)?\?v(?:i)?=|\&v(?:i)?=))([^#\&\?]*).*/;
+  const m = String(url || "").match(rx);
+  return m && m[1] ? m[1] : "";
+}
+
+async function getVideoInfo(url, id) {
+  // نجيب كوكيز طازة من صفحة التحميل أول، بدل الكوكيز القديمة المكتوبة في الكود الأصلي
+  const page = await axios.get(`https://v4.mp3youtube.cc/download/${id}`, {
+    headers: { "User-Agent": UA },
+    timeout: 30000,
   });
-  if (!r.ok) throw new Error(`YouTube converter returned HTTP ${r.status}.`);
-  const json = await r.json();
-  if (json.error || !json.url_mp4_youtube)
-    throw new Error(json.error || "Failed to extract download URL.");
+  const setCookies = page.headers["set-cookie"] || [];
+  const cookies = setCookies.map((c) => c.split(";")[0].trim()).join("; ");
+
+  const res = await axios.post(
+    "https://v4.mp3youtube.cc/api/getVideoInfo",
+    new URLSearchParams({ link: url }).toString(),
+    {
+      headers: {
+        Accept: "*/*",
+        "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Content-Type": "application/x-www-form-urlencoded",
+        Cookie: cookies,
+        Origin: "https://v4.mp3youtube.cc",
+        Referer: `https://v4.mp3youtube.cc/download/${id}`,
+        "User-Agent": UA,
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      timeout: 30000,
+    }
+  );
+  const d = res.data || {};
   return {
-    title: json.titre_mp4
-      ? decodeURIComponent(String(json.titre_mp4).replace(/\+/g, " "))
-      : "Youtube Video",
-    format,
-    download: json.url_mp4_youtube,
+    title: d.title || "YouTube Audio",
+    channel: d.channelTitle || "",
+    thumbnail: d.thumbnail || "",
+    durasi: d.videoTime || "",
   };
 }
 
+async function convertToMp3(url) {
+  const payload = {
+    aFormat: "opus",
+    isAudioOnly: true,
+    url: url,
+    vQuality: "360",
+  };
+  const json = await axios.post("https://api.cobalt.tools/api/json", payload, {
+    headers: {
+      Accept: "application/json",
+      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+      "Content-Type": "application/json",
+      Origin: "https://cobalt.tools",
+      Referer: "https://cobalt.tools/",
+      "User-Agent": UA,
+    },
+    timeout: 120000,
+  });
+  const audioUrl = json.data && json.data.url;
+  if (!audioUrl) throw new Error("cobalt لم يرجع رابط صوت.");
+  return audioUrl;
+}
+
 module.exports = {
-  name: 'ytdl',
-  category: 'download',
-  path: '/api/download/ytdl',
-  description: "YouTube downloader (mp3/mp4 via Notube).",
+  name: "ytmp3",
+  category: "download",
+  path: "/api/download/ytmp3",
+  description: "تحميل الصوت MP3 من رابط يوتيوب عبر cobalt.",
   method: "GET",
   parameters: [
-    { name: "mp3url", required: false, description: "رابط فيديو يوتيوب لتحويله إلى MP3." },
-    { name: "mp4url", required: false, description: "رابط فيديو يوتيوب لتحويله إلى MP4." },
+    { name: "url", required: true, description: "رابط فيديو يوتيوب." },
   ],
   handler: async (req, res) => {
-    const q = req.query || {};
-    const { mp3url, mp4url } = q;
-    let videoUrl = "";
-    let format = "";
-    if (mp3url) { videoUrl = mp3url; format = "mp3"; }
-    else if (mp4url) { videoUrl = mp4url; format = "mp4"; }
-    if (!videoUrl)
+    const url = ((req.query && req.query.url) || "").toString().trim();
+    if (!url) {
       return res.status(200).json({
         status: "Online",
-        usage: { audio: "?mp3url=LINK", video: "?mp4url=LINK" },
+        usage: "?url=YOUTUBE_LINK",
       });
+    }
+
+    const id = extractVideoId(url);
+    if (!id) {
+      return res.status(400).json({ status: false, error: "رابط يوتيوب غير صالح." });
+    }
+
     try {
-      const result = await youtubeV2(videoUrl, format);
+      const info = await getVideoInfo(url, id);
+      const mp3 = await convertToMp3(url);
       return res.status(200).json({
         status: true,
-        result: { type: format === "mp4" ? "Video (MP4)" : "Audio (MP3)", ...result },
+        result: {
+          title: info.title,
+          channel: info.channel,
+          thumbnail: info.thumbnail,
+          duration: info.durasi,
+          mp3,
+        },
       });
     } catch (e) {
-      return res.status(500).json({ status: false, error: e.message });
+      const status = e.response?.status;
+      return res.status(502).json({
+        status: false,
+        error: `فشل التحويل${status ? ` (HTTP ${status} من الخدمة)` : ""}: ${e.message}`,
+      });
     }
   },
-  youtubeV2,
 };
