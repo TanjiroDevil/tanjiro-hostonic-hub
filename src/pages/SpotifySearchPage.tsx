@@ -331,7 +331,7 @@ export function SpotifySearchPage() {
                         ) : downloading[track.id] === 'done' ? (
                           <>
                             <Check className="h-4 w-4" />
-                            <span>تم التحميل</span>
+                            <span>الملف جاهز</span>
                           </>
                         ) : (
                           <>

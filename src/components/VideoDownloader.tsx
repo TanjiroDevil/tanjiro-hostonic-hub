@@ -89,6 +89,7 @@ export function VideoDownloader({
     if (downloading[idx]) return;
     setDownloading((p) => ({ ...p, [idx]: 'loading' }));
     setIsPreparing(true);
+    setError(null);
     const loadingToast = toast.loading('جاري تحضير الفيديو...');
     try {
       const safeName = `${filePrefix}-${Date.now()}.mp4`;
@@ -102,7 +103,7 @@ export function VideoDownloader({
       document.body.removeChild(a);
 
       toast.dismiss(loadingToast);
-      toast.success('بدأ التحميل ✨');
+      toast.success('تم فتح رابط الفيديو. يمكنك حفظه من التبويب الجديد.');
       setDownloading((p) => ({ ...p, [idx]: 'done' }));
       setTimeout(() => {
         setDownloading((p) => {
@@ -113,6 +114,7 @@ export function VideoDownloader({
       }, 2500);
     } catch {
       toast.dismiss(loadingToast);
+      setError('عذراً، تعذر فتح الفيديو. جرّب رابط فتح في تبويب جديد.');
       toast.error('عذراً، تعذر بدء التحميل');
       setDownloading((p) => {
         const n = { ...p };
@@ -199,6 +201,7 @@ export function VideoDownloader({
       <section className="relative container mx-auto px-4 pb-24">
         {error && (
           <motion.div
+            role="alert"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className="max-w-3xl mx-auto bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl px-4 py-3 mb-6 flex items-center gap-2"
