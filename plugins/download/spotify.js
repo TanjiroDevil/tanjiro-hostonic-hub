@@ -318,17 +318,19 @@ async function streamMp3(downloadUrl, res, filename) {
     throw new Error("خدمة التحويل لم تُرجع ملف صوت صالحاً. حاول مجدداً لاحقاً.");
   }
 
-  const safe = safeFilename(filename);
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "audio/mpeg");
-  if (upstream.headers["content-length"]) {
-    res.setHeader("Content-Length", upstream.headers["content-length"]);
+  if (!res.headersSent) {
+    const safe = safeFilename(filename);
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "audio/mpeg");
+    if (upstream.headers["content-length"]) {
+      res.setHeader("Content-Length", upstream.headers["content-length"]);
+    }
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, "_")}.mp3"; filename*=UTF-8''${encodeURIComponent(safe)}.mp3`
+    );
+    res.setHeader("Cache-Control", "no-store");
   }
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, "_")}.mp3"; filename*=UTF-8''${encodeURIComponent(safe)}.mp3`
-  );
-  res.setHeader("Cache-Control", "no-store");
   return pipeline(upstream.data, res);
 }
 
@@ -499,8 +501,23 @@ module.exports = {
       }
 
       const youtubeVideoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+      // أرسل هيدرز التحميل قبل بدء التحويل، فيظهر الملف في تنزيلات المتصفح فوراً
+      if (wantsBlob) {
+        const safe = safeFilename(`${finalTitle}${finalArtist ? " - " + finalArtist : ""}`);
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "audio/mpeg");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader(
+          "Content-Disposition",
+          `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, "_")}.mp3"; filename*=UTF-8''${encodeURIComponent(safe)}.mp3`
+        );
+        if (typeof res.flushHeaders === "function") res.flushHeaders();
+      }
+
       const finalMp3Url = await convertWithRetry(youtubeVideoUrl, 3);
       if (!finalMp3Url) {
+        if (wantsBlob) return res.end(); // الهيدرز انرسلت، التحميل يفشل بهدوء في المتصفح
         return res.status(502).json({ status: "error", message: "خدمات تحويل الصوت غير متاحة لهذه الأغنية حالياً. حاول مجدداً لاحقاً." });
       }
 
