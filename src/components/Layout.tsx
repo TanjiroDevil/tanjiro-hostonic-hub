@@ -277,7 +277,7 @@ export function Layout() {
 
           {/* Bottom Bar */}
           <div className="border-t border-gray-800/50 mt-8 pt-8 flex flex-col md:flex-row justify-between items-center">
-            <p className="text-gray-400 text-sm">© 2024 Hostonic. All rights reserved.</p>
+            <p className="text-gray-400 text-sm">© 2027 Hostonic. All rights reserved.</p>
             <p className="text-gray-500 text-xs mt-2 md:mt-0 font-light italic">
               Created with ♥ by Mohammed (Tanjiro)
             </p>

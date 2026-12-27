@@ -12,8 +12,10 @@ export function AuthPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [isSignUp, setIsSignUp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -24,6 +26,10 @@ export function AuthPage() {
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (isSignUp && password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
     try {
       if (isSignUp) {
         await createUserWithEmailAndPassword(auth, email, password);
@@ -70,7 +76,11 @@ export function AuthPage() {
             <Server className="h-12 w-12 text-blue-500" />
           </div>
           <h2 className="text-4xl font-bold text-white mb-2">Welcome to Hostonic</h2>
-          <p className="text-gray-400">Sign in to access your hosting dashboard</p>
+          <p className="text-gray-400">
+            {isSignUp
+              ? 'Create your account to start using the Hostonic APIs'
+              : 'Sign in to access your hosting dashboard'}
+          </p>
         </div>
 
         {error && (
@@ -117,6 +127,34 @@ export function AuthPage() {
               </button>
             </div>
           </div>
+          {isSignUp && (
+            <div>
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-300 mb-2">
+                Confirm Password
+              </label>
+              <div className="relative">
+                <input
+                  id="confirmPassword"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
+                  placeholder="••••••••"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300"
+                >
+                  {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+              {confirmPassword.length > 0 && password !== confirmPassword && (
+                <p className="text-sm text-red-500 mt-2">Passwords do not match</p>
+              )}
+            </div>
+          )}
           <button
             type="submit"
             className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
@@ -126,7 +164,11 @@ export function AuthPage() {
           <div className="text-center">
             <button
               type="button"
-              onClick={() => setIsSignUp(!isSignUp)}
+              onClick={() => {
+                setIsSignUp(!isSignUp);
+                setError(null);
+                setConfirmPassword('');
+              }}
               className="text-blue-400 hover:text-blue-300 text-sm"
             >
               {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
