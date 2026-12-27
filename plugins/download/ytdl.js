@@ -8,7 +8,7 @@ async function youtubeV2(url, format) {
   data.append("subscribed", "false");
 
   const r = await fetch("https://s57.notube.net/recover_weight.php", {
-    signal: AbortSignal.timeout(900000),
+    signal: AbortSignal.timeout(180000),
     method: "POST",
     headers: {
       "User-Agent":
