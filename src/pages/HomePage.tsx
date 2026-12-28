@@ -63,9 +63,11 @@ export function HomePage() {
   }, []);
 
   return (
-    <>
+    <div className="relative">
       {/* One continuous glow behind the whole page */}
       <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
         <span />
         <span />
         <span />
@@ -307,6 +309,6 @@ export function HomePage() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

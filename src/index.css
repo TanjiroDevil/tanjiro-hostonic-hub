@@ -92,53 +92,77 @@
   box-shadow: 0 18px 40px -24px rgba(37, 99, 235, 0.55);
 }
 
-/* Page-wide aurora: one continuous glow behind the whole page, no clipped edges */
+/* Page-wide aurora: one continuous glow behind the whole page.
+   Absolute (not fixed) and sized in % of the page, so the same composition
+   renders on a phone, a tablet and a wide desktop, and in full-page captures. */
 .page-aurora {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
-  contain: strict;
 }
 .page-aurora span {
   position: absolute;
   display: block;
+  width: 90%;
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
   mix-blend-mode: screen;
-  will-change: transform;
 }
 .page-aurora span:nth-child(1) {
-  width: 78vmax; height: 78vmax; left: -20vmax; top: -26vmax;
-  background: radial-gradient(circle, rgba(37,99,235,0.55), transparent 68%);
+  left: -22%; top: -6%; width: 92%;
+  background: radial-gradient(circle, rgba(37,99,235,0.55), transparent 66%);
   animation: aurora-a 26s ease-in-out infinite;
 }
 .page-aurora span:nth-child(2) {
-  width: 66vmax; height: 66vmax; right: -22vmax; top: -14vmax;
-  background: radial-gradient(circle, rgba(34,211,238,0.4), transparent 68%);
+  right: -24%; top: -1%; width: 78%;
+  background: radial-gradient(circle, rgba(34,211,238,0.42), transparent 66%);
   animation: aurora-b 31s ease-in-out infinite;
 }
 .page-aurora span:nth-child(3) {
-  width: 86vmax; height: 86vmax; left: -12vmax; bottom: -34vmax;
-  background: radial-gradient(circle, rgba(99,102,241,0.45), transparent 70%);
+  left: -26%; top: 23%; width: 96%;
+  background: radial-gradient(circle, rgba(99,102,241,0.42), transparent 68%);
   animation: aurora-c 36s ease-in-out infinite;
 }
 .page-aurora span:nth-child(4) {
-  width: 58vmax; height: 58vmax; right: -14vmax; bottom: -22vmax;
-  background: radial-gradient(circle, rgba(59,130,246,0.34), transparent 70%);
+  right: -22%; top: 44%; width: 82%;
+  background: radial-gradient(circle, rgba(59,130,246,0.34), transparent 68%);
   animation: aurora-b 29s ease-in-out infinite reverse;
 }
+.page-aurora span:nth-child(5) {
+  left: -24%; top: 65%; width: 88%;
+  background: radial-gradient(circle, rgba(79,70,229,0.34), transparent 68%);
+  animation: aurora-a 33s ease-in-out infinite;
+}
+.page-aurora span:nth-child(6) {
+  right: -18%; top: 85%; width: 74%;
+  background: radial-gradient(circle, rgba(37,99,235,0.3), transparent 68%);
+  animation: aurora-c 28s ease-in-out infinite reverse;
+}
+/* Narrow screens: the page is much taller than it is wide, so spread the
+   same six glows over more of the height and widen them to fill the width. */
+@media (max-width: 640px) {
+  .page-aurora span { width: 118%; }
+  .page-aurora span:nth-child(1) { left: -34%; top: -1%; }
+  .page-aurora span:nth-child(2) { right: -36%; top: 13%; }
+  .page-aurora span:nth-child(3) { left: -38%; top: 29%; }
+  .page-aurora span:nth-child(4) { right: -34%; top: 47%; }
+  .page-aurora span:nth-child(5) { left: -36%; top: 65%; }
+  .page-aurora span:nth-child(6) { right: -30%; top: 83%; }
+}
+
 @keyframes aurora-a {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(4%, 6%, 0) scale(1.12); }
+  50% { transform: translate3d(3%, 2%, 0) scale(1.08); }
 }
 @keyframes aurora-b {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
-  50% { transform: translate3d(-5%, 4%, 0) scale(0.94); }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.04); }
+  50% { transform: translate3d(-4%, 2%, 0) scale(0.96); }
 }
 @keyframes aurora-c {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(3%, -5%, 0) scale(1.08); }
+  50% { transform: translate3d(2%, -3%, 0) scale(1.06); }
 }
 
 .word-rise {
