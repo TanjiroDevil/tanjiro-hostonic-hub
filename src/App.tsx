@@ -38,7 +38,7 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
   }
 
   if (!user) {
-    return <Navigate to="/auth" />;
+    return <Navigate to="/" replace />;
   }
 
   if (adminOnly && user.email !== 'masg.mgaass@gmail.com') {
@@ -64,10 +64,28 @@ function RootShell() {
   }
 
   if (!user) {
-    return location.pathname === '/' ? <LandingPage /> : <Navigate to="/auth" replace />;
+    // A guest only ever sees the landing page: any other internal path sends
+    // them to "/" instead of the sign-in form.
+    return location.pathname === '/' ? <LandingPage /> : <Navigate to="/" replace />;
   }
 
   return <Layout />;
+}
+
+// Unknown path: a signed-in user gets the 404 page, a guest is sent to the
+// landing page like every other internal path.
+function CatchAll() {
+  const [user, loading] = useAuthState(auth);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+
+  return user ? <NotFoundPage /> : <Navigate to="/" replace />;
 }
 
 function App() {
@@ -113,7 +131,7 @@ function App() {
       </Route>
 
       {/* 404 Not Found - Catch All Route */}
-      <Route path="*" element={<NotFoundPage />} />
+      <Route path="*" element={<CatchAll />} />
     </Routes>
   );
 }

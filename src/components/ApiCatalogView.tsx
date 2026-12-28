@@ -5,7 +5,6 @@ import { Code2, Copy, ChevronDown, Loader2, RefreshCw, Sparkles, Zap } from "luc
 import { toast } from "sonner";
 import { formatCategoryLabel } from "../data/api-catalog";
 import { useApiCatalog } from "../hooks/use-api-catalog";
-import { SectionBackground } from "./SectionBackground";
 import { PlaygroundModal } from "./PlaygroundModal";
 
 export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { title?: string; admin?: boolean }) {
@@ -43,7 +42,6 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
   return (
     <div className={admin ? "space-y-6" : "min-h-screen pt-24 pb-16 px-4"}>
       <div className="container mx-auto max-w-5xl relative">
-        {!admin && <SectionBackground />}
         <div className="relative z-10">
           <header className="text-center mb-10">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs mb-4">
@@ -105,12 +103,12 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
                   ? `curl -X ${ep.method} ${typeof window === "undefined" ? "" : window.location.origin}${ep.path} \\\n  -F "${fileParam!.name}=@photo.png"`
                   : `fetch(${JSON.stringify(requestUrl)}, { method: ${JSON.stringify(ep.method)} })\n  .then(response => response.json())\n  .then(data => console.log(data));`;
                 return <motion.article key={id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} aria-label={id} data-testid="endpoint-card"
-                  className="bg-gray-900/60 backdrop-blur-md border border-gray-700/50 hover:border-blue-500/40 rounded-2xl overflow-hidden transition-colors">
+                  className="bg-gray-900/60 backdrop-blur-md border border-gray-700/50 hover:border-blue-500/40 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_rgba(37,99,235,0.55)] rounded-2xl overflow-hidden transition-all duration-300">
                   <div className="p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1"><div className="flex items-center gap-2 flex-wrap"><span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">{ep.method}</span><h3 className="text-white font-semibold">{ep.name}</h3></div>
                         <code className="text-blue-300 text-sm font-mono break-all block mt-2">{ep.path}</code><p className="text-gray-400 text-sm mt-2">{ep.description}</p></div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2 sm:justify-end">
                         <button aria-label={`Copy URL for ${ep.name}`} onClick={() => copyUrl(ep.path)} className="p-2 rounded-lg bg-gray-800/60 border border-gray-700 text-gray-300 hover:text-blue-300 transition-colors"><Copy className="w-4 h-4" /></button>
                         <button onClick={() => setTestingPath(id)} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-500/20 to-emerald-500/20 hover:from-blue-500/30 hover:to-emerald-500/30 border border-blue-500/40 text-blue-200 text-sm font-semibold transition-all"><Sparkles className="w-4 h-4" /> Try it out</button>
                       </div>

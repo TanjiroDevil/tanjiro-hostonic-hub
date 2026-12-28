@@ -145,14 +145,6 @@ export function LandingPage() {
               </Link>
 
               <div className="flex items-center gap-5">
-                <a
-                  href="https://tanjiro-dev.my.id/api/list"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hidden sm:block text-sm text-gray-300 hover:text-blue-400 transition-colors"
-                >
-                  API
-                </a>
                 <Link to="/auth" className="text-sm text-gray-300 hover:text-blue-400 transition-colors">
                   Sign in
                 </Link>
@@ -195,14 +187,6 @@ export function LandingPage() {
               >
                 Get started free <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="https://tanjiro-dev.my.id/api/list"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 border border-gray-700 bg-gray-900/40 text-white px-7 py-3.5 rounded-lg font-semibold hover:bg-gray-800 transition-colors"
-              >
-                Browse the API
-              </a>
             </div>
 
             <p className="text-sm text-gray-500">Free to start · open to everyone · no key required</p>
