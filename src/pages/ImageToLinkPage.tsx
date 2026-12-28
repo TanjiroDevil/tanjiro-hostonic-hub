@@ -2,7 +2,6 @@ import React, { useCallback, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link2, Upload, Loader2, Copy, Check, ExternalLink, ImageIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { SectionBackground } from '../components/SectionBackground';
 
 const MAX_BYTES = 4 * 1024 * 1024; // the API caps a file at 4 MB
 
@@ -84,8 +83,15 @@ export function ImageToLinkPage() {
   };
 
   return (
-    <div className="min-h-screen relative" data-page="image-to-link">
-      <SectionBackground />
+    <div className="min-h-screen relative overflow-hidden" data-page="image-to-link">
+      {/* One continuous glow and grid for the whole page, the same layer Home,
+          the APIs and Tools pages use, so nothing draws an edge. */}
+      <div className="page-aurora page-aurora--compact" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
 
       <section className="relative container mx-auto px-4 pt-24 pb-12">
         <motion.div
