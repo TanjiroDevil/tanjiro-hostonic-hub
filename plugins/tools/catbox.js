@@ -23,6 +23,11 @@ const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
 // Catbox refuses these outright; say so up front instead of passing on its error.
+// Catbox refuses anonymous uploads from datacenter networks (Vercel, Render and
+// similar) with HTTP 412 "Invalid uploader". An account's userhash lifts that,
+// so it is read from the environment and never from the request.
+const USERHASH = String(process.env.CATBOX_USERHASH || "").trim();
+
 const BLOCKED_EXTENSIONS = [".exe", ".scr", ".cpl", ".doc", ".docx", ".jar"];
 
 const EXT_BY_TYPE = {
@@ -109,6 +114,12 @@ function buildMultipart(fileName, contentType, fileBuffer) {
       `--${boundary}\r\nContent-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n`,
       "utf8"
     ),
+    ...(USERHASH
+      ? [Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="userhash"\r\n\r\n${USERHASH}\r\n`,
+          "utf8"
+        )]
+      : []),
     Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="fileToUpload"; filename="${fileName}"\r\n` +
         `Content-Type: ${contentType}\r\n\r\n`,
@@ -317,8 +328,11 @@ module.exports = {
       const upload = await postToCatbox(payload, boundary);
       const answer = upload.body;
       if (!/^https?:\/\/\S+$/i.test(answer)) {
+        const blocked = /invalid uploader/i.test(answer) && !USERHASH;
         throw new Error(
-          answer
+          blocked
+            ? "Catbox refuses anonymous uploads from this server's network (HTTP 412). Set CATBOX_USERHASH from a free catbox.moe account in the project's environment variables, then redeploy."
+            : answer
             ? `Catbox refused the upload: ${answer.slice(0, 160)}`
             : `Catbox refused the upload (HTTP ${upload.status}).`
         );
