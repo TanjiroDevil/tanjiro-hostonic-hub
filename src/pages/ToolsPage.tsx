@@ -13,7 +13,6 @@ import {
   Link2,
   Wrench,
 } from 'lucide-react';
-import { SectionBackground } from '../components/SectionBackground';
 
 // One page for every tool the site offers. The download cards keep the exact
 // wording of the old downloads hub; adding a tool means adding a card here.
@@ -212,7 +211,17 @@ function ToolCard({ tool, index }: { tool: Tool; index: number }) {
 export function ToolsPage() {
   return (
     <div className="min-h-screen relative overflow-hidden" dir="rtl" data-page="tools">
-      <SectionBackground />
+      {/* One continuous glow and grid for the whole page, the same layer Home
+          and the APIs page use, so no section can draw an edge. */}
+      <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
 
       <div className="container mx-auto px-4 py-16 md:py-24 relative z-10">
         <motion.div
