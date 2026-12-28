@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Server, Shield, Zap, ChevronRight, Check, Star, Database, MessageCircle, MessageSquare, User } from 'lucide-react';
-import { SectionBackground } from '../components/SectionBackground';
 import BlurText from '../components/reactbits/BlurText';
 import SpotlightCard from '../components/reactbits/SpotlightCard';
 
@@ -73,10 +72,11 @@ export function HomePage() {
         <span />
         <span />
       </div>
+      {/* One page-wide grid, so no section can draw its own edge */}
+      <div className="page-grid" aria-hidden="true" />
 
       {/* Header/Hero Section */}
       <header className="container mx-auto px-4 py-16 text-center relative overflow-hidden">
-        <SectionBackground />
         <div className="relative z-10">
           <div className="flex items-center justify-center mb-6">
             <Server className="h-10 w-10 text-blue-500" />
@@ -100,7 +100,6 @@ export function HomePage() {
 
       {/* Features Section */}
       <section id="features" className="scroll-mt-24 container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
         <div className="grid md:grid-cols-3 gap-8 items-stretch relative z-10">
           <SpotlightCard className="h-full">
             <Zap className="h-12 w-12 text-blue-500 mb-4" />
@@ -128,7 +127,6 @@ export function HomePage() {
 
       {/* Dynamic Pricing Section */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
         <div className="relative z-10 flex flex-col md:flex-row items-stretch gap-8">
           {/* Main Content */}
           <SpotlightCard className="w-full md:w-1/2 flex flex-col">
@@ -189,7 +187,6 @@ export function HomePage() {
 
       {/* Why Hostonic? Section */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
         <div className="relative z-10">
           <h2 className="text-4xl font-bold text-white text-center mb-12">Why Hostonic?</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
@@ -255,7 +252,6 @@ export function HomePage() {
 
       {/* Support / Contact Section */}
       <section id="contact" className="scroll-mt-24 container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
         <div className="relative z-10">
           <div className="flex flex-col md:flex-row items-start gap-12">
             {/* Left Side */}

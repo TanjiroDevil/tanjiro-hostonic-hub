@@ -152,6 +152,33 @@
   .page-aurora span:nth-child(6) { right: -30%; top: 83%; }
 }
 
+
+/* One continuous grid for the whole page (replaces the per-section layers) */
+.page-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background-image:
+    linear-gradient(to right, rgb(17 24 39 / 0.8) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(17 24 39 / 0.8) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 6%, #000 92%, transparent 100%);
+}
+
+/* Faint noise dithers the soft gradients so phones don't show banding lines */
+.page-aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+  background-repeat: repeat;
+}
+
 @keyframes aurora-a {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(3%, 2%, 0) scale(1.08); }
