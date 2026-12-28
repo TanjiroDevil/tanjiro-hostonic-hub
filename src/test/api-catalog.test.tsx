@@ -73,6 +73,18 @@ describe("Plugin-driven catalog", () => {
     expect(result[1].headers.Allow).toBe("GET");
   });
 
+  it("answers a browser GET on a write-only endpoint with its usage", () => {
+    const root = fixture();
+    const postMeta = { ...metadata, method: "POST", path: "/api/custom/upload" };
+    writeFileSync(path.join(root, "plugins/custom/upload.js"), `module.exports = ${JSON.stringify(postMeta)}; module.exports.handler = async (req, res) => res.end(JSON.stringify({ ok: true }));`);
+    const result = run(root, `console.log(JSON.stringify([await request('/api/custom/upload'), await request('/api/custom/upload', 'POST'), await request('/api/custom/upload', 'DELETE')]));`);
+    expect(result[0].status).toBe(200);
+    expect(result[0].body.usage).toBe("POST /api/custom/upload");
+    expect(result[0].body.parameters).toEqual(postMeta.parameters);
+    expect(result[1].body).toEqual({ ok: true });
+    expect(result[2].status).toBe(405);
+  });
+
   it("takes the category from the plugin folder, not from the metadata", () => {
     const root = fixture();
     writeFileSync(path.join(root, "plugins/custom/file-name.js"), source.replace('"category":"custom"', '"category":"declared-wrong"'));

@@ -281,6 +281,29 @@ module.exports = async function handler(req, res) {
       .filter((item) => item.path === requestPath);
     const ep = matches.find((item) => item.method === req.method);
     if (!ep) {
+      // Opening a write-only endpoint in a browser should explain how to call
+      // it instead of answering with a bare 405.
+      if (req.method === "GET" && matches.length) {
+        const doc = matches[0];
+        res.setHeader("Cache-Control", "no-store, max-age=0");
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.statusCode = 200;
+        return res.end(
+          JSON.stringify(
+            {
+              name: doc.name,
+              status: "Online",
+              method: doc.method,
+              path: doc.path,
+              description: doc.description,
+              parameters: doc.parameters,
+              usage: `${doc.method} ${doc.path}`,
+            },
+            null,
+            2
+          )
+        );
+      }
       res.statusCode = matches.length ? 405 : 404;
       if (matches.length) res.setHeader("Allow", matches.map((item) => item.method).join(", "));
       res.setHeader("Content-Type", "application/json; charset=utf-8");

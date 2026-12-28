@@ -192,11 +192,6 @@ module.exports = {
       required: true,
       description: "The file to upload, sent as multipart/form-data. Up to 4 MB.",
     },
-    {
-      name: "filename",
-      required: false,
-      description: "Optional name to store it under. Defaults to the uploaded file's own name.",
-    },
   ],
   handler: async (req, res) => {
     const query = (req && req.query) || {};
