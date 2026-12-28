@@ -179,7 +179,7 @@ function ToolCard({ tool, index }: { tool: Tool; index: number }) {
       </div>
 
       <h3 className="text-2xl font-bold text-white mb-2">{tool.name}</h3>
-      <p className="text-gray-400 text-sm leading-relaxed mb-6 min-h-[3rem]">{tool.description}</p>
+      <p dir="auto" className="text-gray-400 text-sm leading-relaxed mb-6 min-h-[3rem] text-right">{tool.description}</p>
 
       <div className={`flex items-center gap-2 text-sm font-semibold ${tool.available ? 'text-white group-hover:gap-3 transition-all' : 'text-gray-500'}`}>
         {tool.available ? (
