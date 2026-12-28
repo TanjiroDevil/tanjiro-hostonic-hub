@@ -5,6 +5,12 @@ import { toast } from 'sonner';
 
 const MAX_BYTES = 4 * 1024 * 1024; // the API caps a file at 4 MB
 
+// The server refuses anything else, so the picker says so before the upload.
+// SVG is excluded on purpose: an SVG can carry script and would be published as
+// a public link.
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp', 'image/avif'];
+const ALLOWED_ACCEPT = ALLOWED_TYPES.join(',');
+
 interface UploadResult {
   url: string;
   filename: string;
@@ -33,6 +39,12 @@ export function ImageToLinkPage() {
     if (!picked) return;
     if (picked.size > MAX_BYTES) {
       setError(`الملف ${formatSize(picked.size)} — الحد الأقصى 4 ميجا.`);
+      setFile(null);
+      setPreview(null);
+      return;
+    }
+    if (!ALLOWED_TYPES.includes(picked.type) || /\.svg$/i.test(picked.name)) {
+      setError('هذا النوع غير مسموح. المسموح: JPG، PNG، GIF، WEBP، BMP، AVIF.');
       setFile(null);
       setPreview(null);
       return;
@@ -142,13 +154,13 @@ export function ImageToLinkPage() {
                   {file ? <ImageIcon className="h-6 w-6 text-blue-300" /> : <Upload className="h-6 w-6 text-blue-300" />}
                 </div>
                 <p className="text-sm text-gray-300">اسحب الملف هنا أو اضغط للاختيار</p>
-                <p className="text-xs text-gray-500">صورة أو أي ملف حتى 4 ميجا</p>
+                <p className="text-xs text-gray-500">صورة (JPG، PNG، GIF، WEBP) حتى 4 ميجا</p>
               </div>
             )}
             <input
               ref={inputRef}
               type="file"
-              accept="image/*"
+              accept={ALLOWED_ACCEPT}
               className="hidden"
               onChange={(e) => pick(e.target.files?.[0] || null)}
               data-input="file"

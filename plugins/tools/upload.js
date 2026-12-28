@@ -25,24 +25,132 @@ const MAX_BODY_BYTES = 4.5 * 1024 * 1024; // the platform's own request-body cei
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
-const EXT_BY_TYPE = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/gif": ".gif",
-  "image/webp": ".webp",
-  "image/bmp": ".bmp",
-  "video/mp4": ".mp4",
-  "video/webm": ".webm",
-  "video/quicktime": ".mov",
-  "audio/mpeg": ".mp3",
-  "audio/mp4": ".m4a",
-  "audio/ogg": ".ogg",
-  "audio/wav": ".wav",
-  "application/pdf": ".pdf",
-  "application/zip": ".zip",
-  "application/json": ".json",
-  "text/plain": ".txt",
+// Only these types may ever be published. Everything else is refused before a
+// byte leaves this server: no HTML pages, no SVG (an SVG can carry script and
+// becomes a hosted attack page), no JS, no XML, no archives.
+const ALLOWED_TYPES = {
+  "image/jpeg": { ext: ".jpg", magic: [Buffer.from([0xff, 0xd8, 0xff])] },
+  "image/png": { ext: ".png", magic: [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])] },
+  "image/gif": { ext: ".gif", magic: [Buffer.from("GIF87a", "latin1"), Buffer.from("GIF89a", "latin1")] },
+  "image/webp": { ext: ".webp", magic: [Buffer.from("RIFF", "latin1")], riff: "WEBP" },
+  "image/bmp": { ext: ".bmp", magic: [Buffer.from([0x42, 0x4d])] },
+  "image/avif": { ext: ".avif", magic: [], ftyp: "avif" },
+  "video/mp4": { ext: ".mp4", magic: [], ftyp: "isom" },
+  "video/webm": { ext: ".webm", magic: [Buffer.from([0x1a, 0x45, 0xdf, 0xa3])] },
+  "video/quicktime": { ext: ".mov", magic: [], ftyp: "qt  " },
+  "audio/mpeg": { ext: ".mp3", magic: [Buffer.from("ID3", "latin1"), Buffer.from([0xff, 0xfb]), Buffer.from([0xff, 0xf3]), Buffer.from([0xff, 0xf2])] },
+  "audio/mp4": { ext: ".m4a", magic: [], ftyp: "M4A " },
+  "audio/ogg": { ext: ".ogg", magic: [Buffer.from("OggS", "latin1")] },
+  "audio/wav": { ext: ".wav", magic: [Buffer.from("RIFF", "latin1")], riff: "WAVE" },
+  "application/pdf": { ext: ".pdf", magic: [Buffer.from("%PDF", "latin1")] },
 };
+
+// Text-based formats that are refused by name as well as by content, so the
+// caller gets a clear reason instead of a generic type error.
+const BLOCKED_TYPES = /^(image\/svg\+xml|text\/html|application\/xhtml\+xml|text\/javascript|application\/javascript|application\/ecmascript|application\/xml|text\/xml|application\/x-shockwave-flash|application\/x-httpd-php)$/i;
+
+const ALLOWED_LIST = Object.keys(ALLOWED_TYPES).join(", ");
+
+// What the bytes actually are, decided from the file's own header. A caller can
+// write any content type it likes; this is the part it cannot fake.
+function sniffType(buffer) {
+  if (!buffer || buffer.length < 4) return null;
+  const head = buffer.slice(0, 16).toString("latin1");
+  for (const [type, rule] of Object.entries(ALLOWED_TYPES)) {
+    for (const magic of rule.magic) {
+      if (buffer.length >= magic.length && buffer.slice(0, magic.length).equals(magic)) {
+        if (rule.riff) {
+          if (buffer.length >= 12 && buffer.slice(8, 12).toString("latin1") === rule.riff) return type;
+          continue;
+        }
+        return type;
+      }
+    }
+  }
+  // ISO base media files (mp4, mov, m4a, avif) name themselves at offset 4.
+  if (buffer.length >= 12 && buffer.slice(4, 8).toString("latin1") === "ftyp") {
+    const brand = buffer.slice(8, 12).toString("latin1");
+    if (brand === "avif" || brand === "avis") return "image/avif";
+    if (brand === "qt  ") return "video/quicktime";
+    if (brand.startsWith("M4A")) return "audio/mp4";
+    if (/^(isom|iso2|mp41|mp42|avc1|dash)$/.test(brand)) return "video/mp4";
+  }
+  void head;
+  return null;
+}
+
+// SVG, HTML and XML are text, so they are caught by their opening tag as well
+// as by content type: a file called photo.png that starts with <svg is refused.
+function looksLikeMarkup(buffer) {
+  const start = buffer.slice(0, 400).toString("utf8").replace(/^\uFEFF/, "").trimStart().toLowerCase();
+  return (
+    start.startsWith("<svg") ||
+    start.startsWith("<?xml") ||
+    start.startsWith("<!doctype") ||
+    start.startsWith("<html") ||
+    start.startsWith("<script") ||
+    start.startsWith("<%")
+  );
+}
+
+/*
+ * The single gate every upload passes through. Returns either
+ *   { ok: true, type, fileName }
+ * or
+ *   { ok: false, status, message }
+ * Kept separate from the handler so it can be tested without a network call.
+ */
+function validateUpload(input) {
+  const buffer = (input && input.buffer) || Buffer.alloc(0);
+  const declared = String((input && input.declaredType) || "").split(";")[0].trim().toLowerCase();
+  const rawName = String((input && input.fileName) || "");
+
+  if (!buffer.length) return { ok: false, status: 400, message: "The file is empty." };
+  if (buffer.length > MAX_FILE_BYTES) {
+    return {
+      ok: false,
+      status: 413,
+      message: `The file is over the 4 MB limit (${(buffer.length / 1024 / 1024).toFixed(2)} MB).`,
+    };
+  }
+  if (BLOCKED_TYPES.test(declared) || /\.svg$/i.test(rawName)) {
+    return {
+      ok: false,
+      status: 415,
+      message:
+        "SVG, HTML, JS and XML files are not accepted: they can run code when someone opens the link. Send an image (jpg, png, gif, webp, bmp, avif), a video, audio or a PDF.",
+    };
+  }
+  if (looksLikeMarkup(buffer)) {
+    return {
+      ok: false,
+      status: 415,
+      message:
+        "That file is text markup (SVG, HTML or XML), whatever its name says. It can run code when opened, so it is refused. Send an image, a video, audio or a PDF.",
+    };
+  }
+
+  const sniffed = sniffType(buffer);
+  if (!sniffed) {
+    return {
+      ok: false,
+      status: 415,
+      message: `This file type is not accepted. Allowed: ${ALLOWED_LIST}.`,
+    };
+  }
+  if (declared && declared !== "application/octet-stream" && declared !== sniffed) {
+    return {
+      ok: false,
+      status: 415,
+      message: `The file says it is ${declared} but its content is ${sniffed}. Rename it or send the right file.`,
+    };
+  }
+
+  const rule = ALLOWED_TYPES[sniffed];
+  const cleaned = safeFileName(rawName, "");
+  const base = cleaned.replace(/\.[A-Za-z0-9]{1,5}$/, "") || "file";
+  return { ok: true, type: sniffed, fileName: `${base}${rule.ext}` };
+}
 
 function safeFileName(raw, fallback) {
   const base = String(raw || "")
@@ -184,7 +292,7 @@ module.exports = {
   category: "tools",
   path: "/api/tools/upload",
   description:
-    "Upload an image or file and get a public link back from envs.sh (max 4 MB). Links last 30 days to a year.",
+    "Upload an image, video, audio file or PDF and get a public link back from envs.sh (max 4 MB). SVG, HTML, JS and XML are refused. Links last 30 days to a year.",
   method: "POST",
   parameters: [
     {
@@ -193,6 +301,8 @@ module.exports = {
       description: "The file to upload, sent as multipart/form-data. Up to 4 MB.",
     },
   ],
+  validateUpload,
+  sniffType,
   handler: async (req, res) => {
     const query = (req && req.query) || {};
     const contentTypeHeader = String(
@@ -280,15 +390,17 @@ module.exports = {
       });
     }
 
-    const type = fileType && fileType !== "application/octet-stream" ? fileType : "application/octet-stream";
-    let finalName = safeFileName(
-      fileName || String(query.filename || ""),
-      "file" + (EXT_BY_TYPE[type] || "")
-    );
-    if (!/\.[A-Za-z0-9]{1,5}$/.test(finalName)) {
-      const guess = EXT_BY_TYPE[type];
-      if (guess) finalName += guess;
+    // One gate for every path: allowlist by content, not by what the caller claims.
+    const checked = validateUpload({
+      buffer: fileBuffer,
+      declaredType: fileType,
+      fileName: fileName || String(query.filename || ""),
+    });
+    if (!checked.ok) {
+      return res.status(checked.status).json({ status: "error", message: checked.message });
     }
+    const type = checked.type;
+    const finalName = checked.fileName;
 
     try {
       const { boundary, body: payload } = buildMultipart(finalName, type, fileBuffer);
