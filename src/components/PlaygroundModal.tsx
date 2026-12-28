@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Play, Copy, Check, Loader2, Upload, Link2, FileText } from "lucide-react";
 import { toast } from "sonner";
+import { formatCategoryLabel } from "../data/api-catalog";
 import type { ApiEndpoint, ApiParameter } from "../data/api-catalog";
 
 type InputKind = "text" | "textarea" | "number" | "url" | "file-or-url" | "select";
@@ -269,7 +270,7 @@ export function PlaygroundModal({
                     {endpoint.method}
                   </span>
                   <span className="text-xs text-gray-500 uppercase tracking-wide">
-                    {endpoint.category}
+                    {formatCategoryLabel(endpoint.category)}
                   </span>
                 </div>
                 <code className="text-blue-300 text-sm font-mono truncate block">

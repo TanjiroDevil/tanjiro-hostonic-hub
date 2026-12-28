@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Code2, Copy, ChevronDown, Loader2, RefreshCw, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { formatCategoryLabel } from "../data/api-catalog";
 import { useApiCatalog } from "../hooks/use-api-catalog";
 import { SectionBackground } from "./SectionBackground";
 import { PlaygroundModal } from "./PlaygroundModal";
@@ -63,16 +64,16 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
           {!isError && !isPending && <nav aria-label="API categories" className="flex flex-wrap gap-2 mb-7">
             {["all", ...Object.keys(catalog)].map((category) => <button key={category} aria-pressed={categoryFilter === category}
               onClick={() => updateParam("category", category === "all" ? "" : category)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors capitalize ${categoryFilter === category ? "bg-blue-500/20 border-blue-500/50 text-blue-200" : "bg-gray-800/60 border-gray-700 text-gray-300 hover:bg-gray-700/60"}`}>
-              {category === "all" ? "All" : category}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${categoryFilter === category ? "bg-blue-500/20 border-blue-500/50 text-blue-200" : "bg-gray-800/60 border-gray-700 text-gray-300 hover:bg-gray-700/60"}`}>
+              {category === "all" ? "All" : formatCategoryLabel(category)}
             </button>)}
           </nav>}
 
           {isPending ? <div role="status" className="flex items-center justify-center gap-3 py-16 text-gray-300"><Loader2 className="w-6 h-6 animate-spin text-blue-400" /> Loading API catalog…</div>
             : isError ? <div role="alert" className="p-6 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200"><p>{error.message}</p><p className="text-sm mt-2">No fallback endpoints are shown. Retry using Refresh catalog.</p></div>
             : visible.length === 0 ? <p className="text-center py-16 text-gray-400">{endpoints.length ? "No endpoints match your filters." : "No API endpoints are currently available."}</p>
-            : <div className="space-y-8">{visible.map(([category, items]) => <section key={category} aria-label={`${category} endpoints`}>
-              <h2 className="text-xl font-bold text-white capitalize mb-3 flex items-center gap-2"><span className="w-1.5 h-6 bg-blue-500 rounded-full" />{category}<span className="text-xs text-gray-500 font-normal">({items.length})</span></h2>
+            : <div className="space-y-8">{visible.map(([category, items]) => <section key={category} aria-label={`${formatCategoryLabel(category)} endpoints`}>
+              <h2 className="text-xl font-bold text-white mb-3 flex items-center gap-2"><span className="w-1.5 h-6 bg-blue-500 rounded-full" />{formatCategoryLabel(category)}<span className="text-xs text-gray-500 font-normal">({items.length})</span></h2>
               <div className="space-y-3">{items.map((ep) => {
                 const id = `${ep.method} ${ep.path}`;
                 const expanded = selected === ep;

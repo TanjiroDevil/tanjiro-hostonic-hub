@@ -26,6 +26,27 @@ function pluginFiles(directory) {
     });
 }
 
+// The folder a plugin lives in IS its category: plugins/ai/gemini.js is "ai".
+// Adding plugins/<new-category>/anything.js publishes that category with no
+// other edit anywhere. A plugin sitting directly in plugins/ has no folder to
+// name it, so it falls into "general".
+const FALLBACK_CATEGORY = "general";
+
+function categorySlug(name) {
+  const slug = String(name || "")
+    .normalize("NFC")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || FALLBACK_CATEGORY;
+}
+
+function categoryForFile(full) {
+  const segments = path.relative(PLUGINS_DIR, full).split(path.sep).filter(Boolean);
+  return segments.length < 2 ? FALLBACK_CATEGORY : categorySlug(segments[0]);
+}
+
 function loadRegistry() {
   const registry = Object.create(null);
   const routes = new Set();
@@ -34,7 +55,7 @@ function loadRegistry() {
     delete require.cache[require.resolve(full)];
     const mod = require(full);
     if (!mod || typeof mod.handler !== "function" ||
-        ["name", "category", "method", "path", "description"].some((key) =>
+        ["name", "method", "path", "description"].some((key) =>
           typeof mod[key] !== "string" || !mod[key].trim()) ||
         !/^\/api\/[A-Za-z0-9_./-]+$/.test(mod.path) ||
         !["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].includes(mod.method) ||
@@ -46,9 +67,11 @@ function loadRegistry() {
     const key = `${mod.method} ${mod.path}`;
     if (routes.has(key)) throw new Error(`Duplicate plugin route: ${key}`);
     routes.add(key);
-    if (!registry[mod.category]) registry[mod.category] = Object.create(null);
-    registry[mod.category][key] = {
-      name: mod.name, category: mod.category, method: mod.method, path: mod.path,
+    // The folder wins over any category a plugin file declares itself.
+    const category = categoryForFile(full);
+    if (!registry[category]) registry[category] = Object.create(null);
+    registry[category][key] = {
+      name: mod.name, category, method: mod.method, path: mod.path,
       description: mod.description,
       parameters: mod.parameters.map(({ name, required, description }) => ({ name, required, description })),
       handler: mod.handler,

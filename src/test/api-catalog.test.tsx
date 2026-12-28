@@ -60,7 +60,9 @@ describe("Plugin-driven catalog", () => {
     expect(result.map((r: any) => r.body.totalEndpoints)).toEqual([1, 0, 1, 2, 2]);
     expect(result[1].body.categories).toEqual({});
     expect(result[2].body.categories.custom).toEqual([metadata]);
-    expect(result[3].body.categories.custom.map((ep: any) => ep.name)).toContain("Added endpoint");
+    // The folder decides the category, so a plugin dropped into plugins/new/ is
+    // published under "new" even though its metadata says "custom".
+    expect(result[3].body.categories.new.map((ep: any) => ep.name)).toContain("Added endpoint");
     expect(result[4].body.categories.custom.find((ep: any) => ep.name === metadata.name).description).toBe("Updated documentation");
   });
 
@@ -69,6 +71,33 @@ describe("Plugin-driven catalog", () => {
     expect(result.map((r: any) => r.status)).toEqual([200, 405, 405, 404]);
     expect(result[0].body).toEqual({ fixture: true });
     expect(result[1].headers.Allow).toBe("GET");
+  });
+
+  it("takes the category from the plugin folder, not from the metadata", () => {
+    const root = fixture();
+    writeFileSync(path.join(root, "plugins/custom/file-name.js"), source.replace('"category":"custom"', '"category":"declared-wrong"'));
+    const result = run(root, `console.log(JSON.stringify(await request()));`);
+    expect(Object.keys(result.body.categories)).toEqual(["custom"]);
+    expect(result.body.categories.custom[0].category).toBe("custom");
+  });
+
+  it("publishes a brand-new category folder with no other edit", () => {
+    const root = fixture();
+    mkdirSync(path.join(root, "plugins/media-tools"), { recursive: true });
+    writeFileSync(path.join(root, "plugins/media-tools/convert.js"), source
+      .replace("Fixture endpoint", "Convert media")
+      .replace("/api/custom/fixture", "/api/media-tools/convert"));
+    const result = run(root, `console.log(JSON.stringify(await request()));`);
+    expect(Object.keys(result.body.categories).sort()).toEqual(["custom", "media-tools"]);
+    expect(result.body.categories["media-tools"].map((ep: any) => ep.path)).toEqual(["/api/media-tools/convert"]);
+    expect(result.body.totalEndpoints).toBe(2);
+  });
+
+  it("keeps a plugin that sits directly in plugins/ in the general category", () => {
+    const root = fixture();
+    writeFileSync(path.join(root, "plugins/root-level.js"), source.replace("/api/custom/fixture", "/api/general/root-level"));
+    const result = run(root, `console.log(JSON.stringify(await request()));`);
+    expect(Object.keys(result.body.categories).sort()).toEqual(["custom", "general"]);
   });
 
   it("rejects invalid metadata rather than advertising an incomplete catalog", () => {
