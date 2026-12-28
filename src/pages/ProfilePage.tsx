@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SectionBackground } from '../components/SectionBackground';
 import { User, Mail, Key, LogOut, Eye, EyeOff, Upload, X } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '../config/firebase';
@@ -118,8 +117,15 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 py-12 px-4 sm:px-6 lg:px-8 relative">
-      <SectionBackground />
+    <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* One continuous glow and grid for the whole page, the same layer Home,
+          the APIs, Tools and Image to Link pages use, so nothing draws an edge. */}
+      <div className="page-aurora page-aurora--compact" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
       <div className="max-w-3xl mx-auto relative z-10">
         <div className="bg-gray-800/40 backdrop-blur-sm rounded-2xl border border-gray-700/50 overflow-hidden">
           {/* Header */}
@@ -128,7 +134,7 @@ export function ProfilePage() {
               <h1 className="text-2xl font-bold text-white">Profile Settings</h1>
               <button
                 onClick={handleSignOut}
-                className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+                className="flex shrink-0 items-center gap-2 whitespace-nowrap text-gray-400 hover:text-white transition-colors"
               >
                 <LogOut className="h-5 w-5" />
                 Sign Out

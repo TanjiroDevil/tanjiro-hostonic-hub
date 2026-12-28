@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signInWithPopup, GoogleAuthProvider, GithubAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../config/firebase';
-import { SectionBackground } from '../components/SectionBackground';
 import { Github, Mail, Server, Eye, EyeOff } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 
@@ -68,8 +67,15 @@ export function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative">
-      <SectionBackground />
+    <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* One continuous glow and grid for the whole page, the same layer Home,
+          the APIs, Tools and Image to Link pages use, so nothing draws an edge. */}
+      <div className="page-aurora page-aurora--compact" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
       <div className="max-w-md w-full space-y-8 relative z-10">
         <div className="text-center">
           <div className="flex justify-center mb-6">
