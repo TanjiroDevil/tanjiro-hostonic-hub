@@ -2,7 +2,6 @@ import React, { useState, FormEvent } from 'react';
 import { Search, Music, ExternalLink, Loader2, Play, Download, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import { SectionBackground } from '../components/SectionBackground';
 
 interface Track {
   id: string;
@@ -99,8 +98,18 @@ export function SpotifySearchPage() {
   };
 
   return (
-    <div className="min-h-screen relative" data-page="spotify-search">
-      <SectionBackground />
+    <div className="min-h-screen relative overflow-hidden" data-page="spotify-search">
+      {/* One continuous glow and grid for the whole page, the same layer Home
+          and the other pages use, so nothing draws an edge. */}
+      <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
 
       <section className="relative container mx-auto px-4 pt-24 pb-12">
         <motion.div

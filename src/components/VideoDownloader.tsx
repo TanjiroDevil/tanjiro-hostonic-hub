@@ -2,7 +2,6 @@ import React, { useState, FormEvent } from 'react';
 import { Link2, Download, Loader2, Check, ExternalLink, Sparkles, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
-import { SectionBackground } from './SectionBackground';
 
 interface ResultItem {
   quality: string;
@@ -127,8 +126,18 @@ export function VideoDownloader({
   };
 
   return (
-    <div className="min-h-screen relative" data-page={pageKey} dir="rtl">
-      <SectionBackground />
+    <div className="min-h-screen relative overflow-hidden" data-page={pageKey} dir="rtl">
+      {/* One continuous glow and grid for the whole page, the same layer Home
+          and the other pages use, so nothing draws an edge. */}
+      <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
 
       <section className="relative container mx-auto px-4 pt-24 pb-10">
         <motion.div
