@@ -17,6 +17,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { DocsPage } from './pages/DocsPage';
 import { ImageToLinkPage } from './pages/ImageToLinkPage';
+import { ToolsPage } from './pages/ToolsPage';
 import { AdminLayout } from './components/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminUsers } from './pages/admin/AdminUsers';
@@ -92,13 +93,14 @@ function App() {
       {/* Regular User Routes */}
       <Route path="/" element={<RootShell />}>
         <Route index element={<HomePage />} />
-        <Route path="features" element={<FeaturesPage />} />
+        <Route path="features" element={<Navigate to="/#features" replace />} />
         <Route path="apis" element={<APIsPage />} />
+        <Route path="tools" element={<ToolsPage />} />
         <Route path="docs" element={<DocsPage />} />
         <Route path="image-to-link" element={<ImageToLinkPage />} />
         <Route path="pricing" element={<PricingPage />} />
-        <Route path="contact" element={<ContactPage />} />
-        <Route path="downloads" element={<DownloadsHubPage />} />
+        <Route path="contact" element={<Navigate to="/#contact" replace />} />
+        <Route path="downloads" element={<Navigate to="/tools" replace />} />
         <Route path="downloads/spotify" element={<SpotifySearchPage />} />
         <Route path="downloads/facebook" element={<FacebookDownloadPage />} />
         <Route path="downloads/instagram" element={<InstagramDownloadPage />} />

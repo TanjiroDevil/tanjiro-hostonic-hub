@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Server, Shield, Zap, ChevronRight, Check, Star, Database, MessageCircle, MessageSquare, User } from 'lucide-react';
 import { SectionBackground } from '../components/SectionBackground';
 
@@ -32,8 +32,17 @@ const plans = [
 ];
 
 export function HomePage() {
+  const location = useLocation();
   const [activePlan, setActivePlan] = React.useState(plans[0]);
   const [isTransitioning, setIsTransitioning] = React.useState(false);
+
+  // /#features and /#contact land here: the old Features and Contact pages
+  // now live as sections of this page.
+  React.useEffect(() => {
+    if (!location.hash) return;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [location.hash, location.key]);
 
   // Auto-rotate plans
   React.useEffect(() => {
@@ -69,7 +78,7 @@ export function HomePage() {
             Deploy your applications with confidence.
           </p>
           <Link 
-            to="/contact"
+            to="/#contact"
             className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
           >
             Get Started <ChevronRight className="ml-2 h-5 w-5" />
@@ -78,7 +87,7 @@ export function HomePage() {
       </header>
 
       {/* Features Section */}
-      <section className="container mx-auto px-4 py-16 relative overflow-hidden">
+      <section id="features" className="scroll-mt-24 container mx-auto px-4 py-16 relative overflow-hidden">
         <SectionBackground />
         <div className="grid md:grid-cols-3 gap-8 relative z-10">
           <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl shadow-lg border border-gray-700/50">
@@ -126,7 +135,7 @@ export function HomePage() {
               ))}
             </ul>
             <Link
-              to="/pricing"
+              to="/#contact"
               className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
             >
               Start Now <ChevronRight className="ml-2 h-5 w-5" />
@@ -229,8 +238,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Support Section */}
-      <section className="container mx-auto px-4 py-16 relative overflow-hidden">
+      {/* Support / Contact Section */}
+      <section id="contact" className="scroll-mt-24 container mx-auto px-4 py-16 relative overflow-hidden">
         <SectionBackground />
         <div className="relative z-10">
           <div className="flex flex-col md:flex-row items-start gap-12">
