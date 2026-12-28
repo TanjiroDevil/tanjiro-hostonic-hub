@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, ArrowLeft, Search, Zap } from 'lucide-react';
-import { SectionBackground } from '../components/SectionBackground';
 
 export function NotFoundPage() {
   const containerVariants = {
@@ -49,7 +48,14 @@ export function NotFoundPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-950 flex items-center justify-center relative overflow-hidden pt-20">
-      <SectionBackground />
+      {/* One continuous glow and grid for the whole page, the same layer Home
+          and the other pages use, so nothing draws an edge. */}
+      <div className="page-aurora page-aurora--compact" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
 
       <motion.div
         variants={containerVariants}

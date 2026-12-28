@@ -1,14 +1,23 @@
 import React from 'react';
-import { SectionBackground } from '../components/SectionBackground';
 import { MessageSquare, Mail, Phone, MapPin } from 'lucide-react';
 
 export function ContactPage() {
   return (
-    <>
+    <div className="relative overflow-hidden">
+      {/* One continuous glow and grid for the whole page, the same layer Home
+          and the other pages use, so nothing draws an edge. */}
+      <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
       {/* Header */}
       <header className="container mx-auto px-4 py-16 text-center relative overflow-hidden">
-        <SectionBackground />
-        <div className="relative z-10">
+          <div className="relative z-10">
           <h1 className="text-5xl font-bold text-white mb-6">
             Get in Touch
           </h1>
@@ -20,8 +29,7 @@ export function ContactPage() {
 
       {/* Contact Form Section */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
-        <div className="relative z-10">
+          <div className="relative z-10">
           <div className="grid md:grid-cols-2 gap-12">
             {/* Contact Form */}
             <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl border border-gray-700/50">
@@ -130,6 +138,6 @@ export function ContactPage() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

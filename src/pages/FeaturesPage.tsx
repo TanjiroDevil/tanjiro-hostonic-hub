@@ -1,14 +1,23 @@
 import React from 'react';
-import { SectionBackground } from '../components/SectionBackground';
 import { Server, Shield, Zap, Database, Cloud, Globe, Lock, Cpu } from 'lucide-react';
 
 export function FeaturesPage() {
   return (
-    <>
+    <div className="relative overflow-hidden">
+      {/* One continuous glow and grid for the whole page, the same layer Home
+          and the other pages use, so nothing draws an edge. */}
+      <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="page-grid" aria-hidden="true" />
       {/* Header */}
       <header className="container mx-auto px-4 py-16 text-center relative overflow-hidden">
-        <SectionBackground />
-        <div className="relative z-10">
+          <div className="relative z-10">
           <h1 className="text-5xl font-bold text-white mb-6">
             Powerful Features for Your Success
           </h1>
@@ -20,8 +29,7 @@ export function FeaturesPage() {
 
       {/* Features Grid */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 relative z-10">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 relative z-10">
           {/* Performance */}
           <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl shadow-lg border border-gray-700/50">
             <Zap className="h-12 w-12 text-blue-500 mb-4" />
@@ -110,8 +118,7 @@ export function FeaturesPage() {
 
       {/* Technical Specs */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
-        <SectionBackground />
-        <div className="relative z-10">
+          <div className="relative z-10">
           <h2 className="text-4xl font-bold text-white text-center mb-12">Technical Specifications</h2>
           <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl border border-gray-700/50">
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -167,6 +174,6 @@ export function FeaturesPage() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
