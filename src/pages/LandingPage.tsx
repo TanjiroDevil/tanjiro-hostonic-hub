@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Server, ArrowRight, Loader2, Zap } from 'lucide-react';
+import SpotlightCard from '../components/reactbits/SpotlightCard';
 
 const PROD_API = 'https://tanjiro-dev.my.id';
 
@@ -62,7 +63,7 @@ function LiveDemo() {
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto rounded-2xl border border-gray-700/60 bg-gray-900/70 backdrop-blur-md shadow-2xl shadow-blue-950/40 overflow-hidden">
+    <SpotlightCard className="demo-card w-full max-w-xl mx-auto">
       <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-700/60 bg-gray-900/80">
         <span className="h-2.5 w-2.5 rounded-full bg-red-500/80" />
         <span className="h-2.5 w-2.5 rounded-full bg-yellow-500/80" />
@@ -116,38 +117,26 @@ function LiveDemo() {
           </p>
         )}
       </div>
-    </div>
+    </SpotlightCard>
   );
 }
 
 export function LandingPage() {
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#0a0e1a] text-white">
-      {/* One continuous backdrop for the whole page, so the glow never seams
-          between sections. */}
-      <div className="pointer-events-none fixed inset-0 -z-10">
-        <div
-          className="absolute inset-0 opacity-60"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgb(17 24 39 / 0.7) 1px, transparent 1px), linear-gradient(to bottom, rgb(17 24 39 / 0.7) 1px, transparent 1px)',
-            backgroundSize: '44px 44px',
-            maskImage: 'radial-gradient(ellipse 90% 70% at 50% 0%, black 45%, transparent 100%)',
-          }}
-        />
-        <div
-          className="absolute left-1/2 top-[-320px] h-[900px] w-[1100px] -translate-x-1/2 rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(37,99,235,0.22) 0%, transparent 68%)' }}
-        />
-        <div
-          className="absolute right-[-220px] bottom-[-260px] h-[700px] w-[700px] rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(34,211,238,0.12) 0%, transparent 70%)' }}
-        />
+    <div className="relative flex min-h-screen flex-col bg-gradient-to-b from-gray-900 to-gray-950 text-white">
+      {/* One continuous backdrop for the whole page: the same page-sized glow
+          and grid the signed-in Home uses, so it looks identical on a phone,
+          a tablet and a desktop and never seams between sections. */}
+      <div className="page-aurora page-aurora--compact" aria-hidden="true">
+        <span />
+        <span />
+        <span />
       </div>
+      <div className="page-grid" aria-hidden="true" />
 
       {/* Navigation */}
       <header className="fixed top-0 left-0 w-full z-50">
-        <div className="bg-[#0a0e1a]/70 backdrop-blur-md border-b border-gray-800/50">
+        <div className="bg-gray-900/30 backdrop-blur-md border-b border-gray-700/30">
           <div className="container mx-auto px-4">
             <div className="flex items-center justify-between h-16">
               <Link to="/" className="flex items-center">
@@ -180,7 +169,7 @@ export function LandingPage() {
       </header>
 
       {/* Hero */}
-      <main className="relative flex flex-1 flex-col">
+      <main className="relative z-10 flex flex-1 flex-col">
         <div className="container mx-auto my-auto px-4 pt-32 pb-16">
           <div className="max-w-3xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs mb-7">
@@ -237,7 +226,7 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-gray-800/60 py-8">
+      <footer className="relative z-10 mt-auto py-8">
         <div className="container mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center">
             <Server className="h-5 w-5 text-blue-500" />

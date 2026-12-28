@@ -256,3 +256,38 @@
   --spotlight-card-surface: rgba(17, 24, 39, 0.62) !important;
   --spotlight-card-border: rgba(75, 85, 99, 0.5) !important;
 }
+
+/* Landing: the live demo panel is a SpotlightCard, edge to edge */
+.demo-card {
+  padding: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+/* Landing page: the page is ~1000px tall, so six page-sized orbs (sized for
+   Home's 2800px) pile into one flat wash. Three smaller orbs, staggered
+   left/right, keep dark page between them at every width. */
+.page-aurora--compact span {
+  width: 46%;
+}
+.page-aurora--compact span:nth-child(1) {
+  left: -18%; top: -9%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.44), transparent 62%);
+  animation: aurora-a 26s ease-in-out infinite;
+}
+.page-aurora--compact span:nth-child(2) {
+  right: -14%; top: 29%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.33), transparent 62%);
+  animation: aurora-b 31s ease-in-out infinite;
+}
+.page-aurora--compact span:nth-child(3) {
+  left: -12%; top: 57%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.3), transparent 62%);
+  animation: aurora-c 36s ease-in-out infinite;
+}
+@media (max-width: 640px) {
+  .page-aurora--compact span { width: 126%; }
+  .page-aurora--compact span:nth-child(1) { left: -38%; top: -3%; }
+  .page-aurora--compact span:nth-child(2) { right: -36%; top: 28%; }
+  .page-aurora--compact span:nth-child(3) { left: -34%; top: 58%; }
+}
