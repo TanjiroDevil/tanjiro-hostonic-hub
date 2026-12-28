@@ -9,6 +9,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const rateLimit = require("./ratelimit");
 
 const PLUGINS_DIR = path.join(process.cwd(), "plugins");
 
@@ -75,6 +76,10 @@ function setCors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader(
+    "Access-Control-Expose-Headers",
+    "X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Policy, Retry-After"
+  );
   res.setHeader("X-Powered-By", "Hostonic");
 }
 
@@ -103,6 +108,29 @@ module.exports = async function handler(req, res) {
     return res.end();
   }
 
+  const slug = parseSlug(req).filter(Boolean);
+
+  // Global rate limit: one layer in front of every route, before any plugin
+  // runs. A limiter failure must never take an endpoint down, so errors here
+  // are logged and the request continues.
+  let limit = null;
+  try {
+    limit = await rateLimit.check(req, slug);
+  } catch (err) {
+    console.error("[dispatcher] rate limiter error:", err && err.message ? err.message : err);
+  }
+  if (limit) {
+    rateLimit.applyHeaders(res, limit);
+    if (!limit.allowed) {
+      const retryAfterSec = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
+      res.statusCode = 429;
+      res.setHeader("Retry-After", String(retryAfterSec));
+      res.setHeader("Cache-Control", "no-store, max-age=0");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.end(JSON.stringify(rateLimit.rejectionBody(limit, retryAfterSec)));
+    }
+  }
+
   let registry;
   try {
     registry = loadRegistry();
@@ -112,8 +140,6 @@ module.exports = async function handler(req, res) {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     return res.end(JSON.stringify({ success: false, error: "PLUGIN_REGISTRY_ERROR", message: "Unable to load plugin catalog. Check plugin metadata and server logs." }));
   }
-
-  const slug = parseSlug(req).filter(Boolean);
 
   // /api/list
   if (slug.length === 1 && slug[0] === "list") {
@@ -164,6 +190,7 @@ module.exports = async function handler(req, res) {
             (n, c) => n + Object.keys(c).length,
             0
           ),
+          rateLimit: rateLimit.describe(),
         },
         null,
         2
