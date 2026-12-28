@@ -4,37 +4,34 @@ import { Server, Shield, Zap, ChevronRight, Check, Star, Database, MessageCircle
 import BlurText from '../components/reactbits/BlurText';
 import SpotlightCard from '../components/reactbits/SpotlightCard';
 
-// Pricing plans data
-const plans = [
+// How it works: three steps. This block sits where the pricing used to be.
+const steps = [
   {
-    id: 'starter',
-    name: 'Starter',
-    price: 10,
-    description: 'Perfect for small projects and personal websites',
-    color: 'blue',
-    features: ['2 CPU Cores', '2GB RAM', '50GB Storage', 'Free SSL Certificate'],
+    id: 'signin',
+    number: '01',
+    title: 'Sign in',
+    description: 'One click with Google. No key, no card, nothing to install.',
+    features: ['Google sign-in, ready in seconds', 'Every tool unlocked from one account', 'Nothing to install on your device'],
   },
   {
-    id: 'pro',
-    name: 'Professional',
-    price: 25,
-    description: 'Ideal for growing businesses and high-traffic sites',
-    color: 'purple',
-    features: ['4 CPU Cores', '8GB RAM', '200GB Storage', 'DDoS Protection'],
+    id: 'pick',
+    number: '02',
+    title: 'Pick your tool',
+    description: 'Chat, lyrics, downloads or Image to Link, all in one place.',
+    features: ['AI chat and lyrics search', 'Downloads from TikTok, Instagram, Facebook, Spotify, YouTube, Snapchat and X', 'Turn any image into a hosted link'],
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise',
-    price: 50,
-    description: 'For large-scale applications with maximum performance',
-    color: 'emerald',
-    features: ['8 CPU Cores', '16GB RAM', '500GB Storage', 'Priority Support'],
+    id: 'result',
+    number: '03',
+    title: 'Get your result',
+    description: 'Instant answers, files and links, ready to copy or share.',
+    features: ['Answers in a couple of seconds', 'Files and links ready to share', 'The same thing from the public API'],
   }
 ];
 
 export function HomePage() {
   const location = useLocation();
-  const [activePlan, setActivePlan] = React.useState(plans[0]);
+  const [activeStep, setActiveStep] = React.useState(steps[0]);
   const [isTransitioning, setIsTransitioning] = React.useState(false);
 
   // /#features and /#contact land here: the old Features and Contact pages
@@ -50,9 +47,9 @@ export function HomePage() {
     const interval = setInterval(() => {
       setIsTransitioning(true);
       setTimeout(() => {
-        setActivePlan(current => {
-          const nextIndex = (plans.findIndex(p => p.id === current.id) + 1) % plans.length;
-          return plans[nextIndex];
+        setActiveStep(current => {
+          const nextIndex = (steps.findIndex(p => p.id === current.id) + 1) % steps.length;
+          return steps[nextIndex];
         });
         setIsTransitioning(false);
       }, 300);
@@ -125,61 +122,61 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Dynamic Pricing Section */}
+      {/* How it works: three steps, in the place the pricing block used to sit */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row items-stretch gap-8">
-          {/* Main Content */}
-          <SpotlightCard className="w-full md:w-1/2 flex flex-col">
-          <div className={`transition-opacity duration-300 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
-            <h2 className="text-4xl font-bold text-white mb-4">{activePlan.name} Plan</h2>
-            <div className="flex items-baseline mb-4">
-              <span className="text-6xl font-bold text-white">${activePlan.price}</span>
-              <span className="text-gray-400 ml-2">/month</span>
+        <div className="relative z-10">
+          <h2 className="text-4xl font-bold text-white text-center mb-3">How it works</h2>
+          <p className="text-gray-400 text-center mb-12">
+            Three steps from opening the site to a result in your hands.
+          </p>
+          <div className="flex flex-col md:flex-row items-stretch gap-8">
+            {/* Active step */}
+            <SpotlightCard className="w-full md:w-1/2 flex flex-col">
+            <div className={`transition-opacity duration-300 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
+              <div className="flex items-baseline mb-4">
+                <span className="text-6xl font-bold text-white">{activeStep.number}</span>
+                <span className="text-gray-400 ml-2">step</span>
+              </div>
+              <h3 className="text-3xl font-bold text-white mb-4">{activeStep.title}</h3>
+              <p className="text-xl text-gray-300 mb-8">{activeStep.description}</p>
+              <ul className="space-y-4">
+                {activeStep.features.map((feature, index) => (
+                  <li key={index} className="flex items-center text-gray-300">
+                    <Check className="h-5 w-5 text-blue-500 mr-2 shrink-0" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="text-xl text-gray-300 mb-8">{activePlan.description}</p>
-            <ul className="space-y-4 mb-8">
-              {activePlan.features.map((feature, index) => (
-                <li key={index} className="flex items-center text-gray-300">
-                  <Check className="h-5 w-5 text-blue-500 mr-2" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <Link
-              to="/#contact"
-              className="btn-shine bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
-            >
-              Start Now <ChevronRight className="ml-2 h-5 w-5" />
-            </Link>
-          </div>
-          </SpotlightCard>
+            </SpotlightCard>
 
-          {/* Plan Selection Bar */}
-          <div className="w-full md:w-1/2 mt-12 md:mt-0 flex flex-col justify-center">
-            <div className="flex flex-col gap-4">
-              {plans.map((plan) => (
-                <button
-                  key={plan.id}
-                  onClick={() => {
-                    setIsTransitioning(true);
-                    setTimeout(() => {
-                      setActivePlan(plan);
-                      setIsTransitioning(false);
-                    }, 300);
-                  }}
-                  className={`
-                    bg-blue-600 hover:bg-blue-700
-                    p-4 rounded-lg text-left transition-all duration-300
-                    flex items-center w-full
-                    ${activePlan.id === plan.id ? 'ring-2 ring-white/60 shadow-xl' : 'opacity-70 hover:opacity-90'}
-                  `}
-                >
-                  <div className="flex justify-between items-center w-full">
-                    <span className="text-white font-semibold">{plan.name}</span>
-                    <span className="text-white">${plan.price}/mo</span>
-                  </div>
-                </button>
-              ))}
+            {/* Step Selection Bar */}
+            <div className="w-full md:w-1/2 mt-12 md:mt-0 flex flex-col justify-center">
+              <div className="flex flex-col gap-4">
+                {steps.map((step) => (
+                  <button
+                    key={step.id}
+                    onClick={() => {
+                      setIsTransitioning(true);
+                      setTimeout(() => {
+                        setActiveStep(step);
+                        setIsTransitioning(false);
+                      }, 300);
+                    }}
+                    className={`
+                      bg-blue-600 hover:bg-blue-700
+                      p-4 rounded-lg text-left transition-all duration-300
+                      flex items-center w-full
+                      ${activeStep.id === step.id ? 'ring-2 ring-white/60 shadow-xl' : 'opacity-70 hover:opacity-90'}
+                    `}
+                  >
+                    <div className="flex justify-between items-center w-full">
+                      <span className="text-white font-semibold">{step.title}</span>
+                      <span className="text-white/70 text-sm">{step.number}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
