@@ -5,14 +5,15 @@ export function SectionBackground() {
     <>
       {/* Grid Background */}
       <div 
-        className="absolute inset-0 opacity-30"
+        className="absolute inset-0 opacity-20"
         style={{
           backgroundImage: `
             linear-gradient(to right, rgb(17 24 39 / 0.8) 1px, transparent 1px),
             linear-gradient(to bottom, rgb(17 24 39 / 0.8) 1px, transparent 1px)
           `,
           backgroundSize: '40px 40px',
-          maskImage: 'radial-gradient(ellipse 80% 50% at 50% 50%, black 70%, transparent 110%)'
+          maskImage: 'radial-gradient(ellipse 62% 58% at 50% 42%, black 0%, transparent 78%)',
+          WebkitMaskImage: 'radial-gradient(ellipse 62% 58% at 50% 42%, black 0%, transparent 78%)'
         }}
       />
       

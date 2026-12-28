@@ -2,6 +2,8 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Server, Shield, Zap, ChevronRight, Check, Star, Database, MessageCircle, MessageSquare, User } from 'lucide-react';
 import { SectionBackground } from '../components/SectionBackground';
+import BlurText from '../components/reactbits/BlurText';
+import SpotlightCard from '../components/reactbits/SpotlightCard';
 
 // Pricing plans data
 const plans = [
@@ -62,16 +64,24 @@ export function HomePage() {
 
   return (
     <>
+      {/* One continuous glow behind the whole page */}
+      <div className="page-aurora" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+
       {/* Header/Hero Section */}
       <header className="container mx-auto px-4 py-16 text-center relative overflow-hidden">
         <SectionBackground />
         <div className="relative z-10">
           <div className="flex items-center justify-center mb-6">
             <Server className="h-10 w-10 text-blue-500" />
-            <h1 className="text-4xl font-bold text-white ml-2">Hostonic</h1>
+            <h1 className="brand-shine text-4xl font-bold ml-2">Hostonic</h1>
           </div>
           <h2 className="text-5xl font-bold text-white mb-6">
-            Powerful Hosting for Your Platform
+            <BlurText text="Powerful Hosting for Your Platform" animateBy="words" delay={120} className="justify-center" />
           </h2>
           <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
             Fast, secure, and reliable hosting solutions for developers and businesses.
@@ -79,7 +89,7 @@ export function HomePage() {
           </p>
           <Link 
             to="/#contact"
-            className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
+            className="btn-shine bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
           >
             Get Started <ChevronRight className="ml-2 h-5 w-5" />
           </Link>
@@ -89,37 +99,38 @@ export function HomePage() {
       {/* Features Section */}
       <section id="features" className="scroll-mt-24 container mx-auto px-4 py-16 relative overflow-hidden">
         <SectionBackground />
-        <div className="grid md:grid-cols-3 gap-8 relative z-10">
-          <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl shadow-lg border border-gray-700/50">
+        <div className="grid md:grid-cols-3 gap-8 items-stretch relative z-10">
+          <SpotlightCard className="h-full">
             <Zap className="h-12 w-12 text-blue-500 mb-4" />
             <h3 className="text-xl font-semibold mb-3 text-white">Lightning Fast</h3>
             <p className="text-gray-300">
               Experience blazing-fast load times with our optimized infrastructure.
             </p>
-          </div>
-          <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl shadow-lg border border-gray-700/50">
+          </SpotlightCard>
+          <SpotlightCard className="h-full">
             <Shield className="h-12 w-12 text-blue-500 mb-4" />
             <h3 className="text-xl font-semibold mb-3 text-white">Secure by Default</h3>
             <p className="text-gray-300">
               Built-in security features to keep your applications safe.
             </p>
-          </div>
-          <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl shadow-lg border border-gray-700/50">
+          </SpotlightCard>
+          <SpotlightCard className="h-full">
             <Server className="h-12 w-12 text-blue-500 mb-4" />
             <h3 className="text-xl font-semibold mb-3 text-white">99.9% Uptime</h3>
             <p className="text-gray-300">
               Reliable hosting with guaranteed uptime for your peace of mind.
             </p>
-          </div>
+          </SpotlightCard>
         </div>
       </section>
 
       {/* Dynamic Pricing Section */}
       <section className="container mx-auto px-4 py-16 relative overflow-hidden">
         <SectionBackground />
-        <div className="relative z-10 flex flex-col md:flex-row items-center justify-between">
+        <div className="relative z-10 flex flex-col md:flex-row items-stretch gap-8">
           {/* Main Content */}
-          <div className={`w-full md:w-1/2 transition-opacity duration-300 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
+          <SpotlightCard className="w-full md:w-1/2 flex flex-col">
+          <div className={`transition-opacity duration-300 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
             <h2 className="text-4xl font-bold text-white mb-4">{activePlan.name} Plan</h2>
             <div className="flex items-baseline mb-4">
               <span className="text-6xl font-bold text-white">${activePlan.price}</span>
@@ -136,15 +147,16 @@ export function HomePage() {
             </ul>
             <Link
               to="/#contact"
-              className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
+              className="btn-shine bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-colors inline-flex items-center"
             >
               Start Now <ChevronRight className="ml-2 h-5 w-5" />
             </Link>
           </div>
+          </SpotlightCard>
 
           {/* Plan Selection Bar */}
-          <div className="w-full md:w-1/2 mt-12 md:mt-0">
-            <div className="flex flex-col space-y-4">
+          <div className="w-full md:w-1/2 mt-12 md:mt-0 flex flex-col justify-center">
+            <div className="flex flex-col gap-4">
               {plans.map((plan) => (
                 <button
                   key={plan.id}
@@ -158,10 +170,11 @@ export function HomePage() {
                   className={`
                     bg-blue-600 hover:bg-blue-700
                     p-4 rounded-lg text-left transition-all duration-300
-                    ${activePlan.id === plan.id ? 'scale-105 shadow-xl' : 'opacity-70 hover:opacity-90'}
+                    flex items-center w-full
+                    ${activePlan.id === plan.id ? 'ring-2 ring-white/60 shadow-xl' : 'opacity-70 hover:opacity-90'}
                   `}
                 >
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center w-full">
                     <span className="text-white font-semibold">{plan.name}</span>
                     <span className="text-white">${plan.price}/mo</span>
                   </div>
@@ -177,9 +190,9 @@ export function HomePage() {
         <SectionBackground />
         <div className="relative z-10">
           <h2 className="text-4xl font-bold text-white text-center mb-12">Why Hostonic?</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* 24/7 Support Card */}
-            <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl border border-gray-700/50 hover:border-blue-500/50 transition-colors">
+            <SpotlightCard className="h-full">
               <div className="flex items-center mb-4">
                 <div className="bg-blue-500/20 p-2 rounded-lg">
                   <MessageCircle className="h-6 w-6 text-blue-500" />
@@ -189,10 +202,10 @@ export function HomePage() {
               <p className="text-gray-300">
                 Help and support available day and night. Our friendly support team is always happy to help you, whatever the question.
               </p>
-            </div>
+            </SpotlightCard>
 
             {/* Money Back Guarantee Card */}
-            <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl border border-gray-700/50 hover:border-blue-500/50 transition-colors">
+            <SpotlightCard className="h-full">
               <div className="flex items-center mb-4">
                 <div className="bg-blue-500/20 p-2 rounded-lg">
                   <Shield className="h-6 w-6 text-blue-500" />
@@ -202,10 +215,10 @@ export function HomePage() {
               <p className="text-gray-300">
                 30-day full money-back guarantee if you're not satisfied with our service. No questions asked.
               </p>
-            </div>
+            </SpotlightCard>
 
             {/* Trustpilot Reviews Card */}
-            <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl border border-gray-700/50 hover:border-blue-500/50 transition-colors">
+            <SpotlightCard className="h-full">
               <div className="flex items-center mb-4">
                 <div className="bg-blue-500/20 p-2 rounded-lg">
                   <Star className="h-6 w-6 text-blue-500" />
@@ -220,10 +233,10 @@ export function HomePage() {
                   <Star key={star} className="h-5 w-5 text-blue-500" fill="currentColor" />
                 ))}
               </div>
-            </div>
+            </SpotlightCard>
 
             {/* Powerful Hardware Card */}
-            <div className="bg-gray-800/40 backdrop-blur-sm p-8 rounded-xl border border-gray-700/50 hover:border-blue-500/50 transition-colors">
+            <SpotlightCard className="h-full">
               <div className="flex items-center mb-4">
                 <div className="bg-blue-500/20 p-2 rounded-lg">
                   <Database className="h-6 w-6 text-blue-500" />
@@ -233,7 +246,7 @@ export function HomePage() {
               <p className="text-gray-300">
                 All of our servers run on high-performance hardware, featuring the latest CPUs and NVMe SSDs for maximum performance.
               </p>
-            </div>
+            </SpotlightCard>
           </div>
         </div>
       </section>
@@ -260,7 +273,7 @@ export function HomePage() {
                 href="https://wa.me/967772350066"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-green-600 text-white px-8 py-4 rounded-xl text-lg font-semibold hover:bg-green-700 transition-colors"
+                className="btn-shine inline-flex items-center gap-2 bg-green-600 text-white px-8 py-4 rounded-xl text-lg font-semibold hover:bg-green-700 transition-colors"
               >
                 <MessageSquare className="h-5 w-5" />
                 Contact on WhatsApp

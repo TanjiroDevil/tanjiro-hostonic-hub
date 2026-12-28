@@ -64,3 +64,144 @@
     transition: none;
   }
 }
+
+/* Spotlight surface (React Bits SpotlightCard pattern) */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.spotlight-card__glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), var(--glow), transparent 65%);
+  pointer-events: none;
+}
+.spotlight-card:hover .spotlight-card__glow {
+  opacity: 1;
+}
+.spotlight-card {
+  transition: border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+}
+.spotlight-card:hover {
+  border-color: rgba(59, 130, 246, 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -24px rgba(37, 99, 235, 0.55);
+}
+
+/* Page-wide aurora: one continuous glow behind the whole page, no clipped edges */
+.page-aurora {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  contain: strict;
+}
+.page-aurora span {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+.page-aurora span:nth-child(1) {
+  width: 78vmax; height: 78vmax; left: -20vmax; top: -26vmax;
+  background: radial-gradient(circle, rgba(37,99,235,0.55), transparent 68%);
+  animation: aurora-a 26s ease-in-out infinite;
+}
+.page-aurora span:nth-child(2) {
+  width: 66vmax; height: 66vmax; right: -22vmax; top: -14vmax;
+  background: radial-gradient(circle, rgba(34,211,238,0.4), transparent 68%);
+  animation: aurora-b 31s ease-in-out infinite;
+}
+.page-aurora span:nth-child(3) {
+  width: 86vmax; height: 86vmax; left: -12vmax; bottom: -34vmax;
+  background: radial-gradient(circle, rgba(99,102,241,0.45), transparent 70%);
+  animation: aurora-c 36s ease-in-out infinite;
+}
+.page-aurora span:nth-child(4) {
+  width: 58vmax; height: 58vmax; right: -14vmax; bottom: -22vmax;
+  background: radial-gradient(circle, rgba(59,130,246,0.34), transparent 70%);
+  animation: aurora-b 29s ease-in-out infinite reverse;
+}
+@keyframes aurora-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(4%, 6%, 0) scale(1.12); }
+}
+@keyframes aurora-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  50% { transform: translate3d(-5%, 4%, 0) scale(0.94); }
+}
+@keyframes aurora-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, -5%, 0) scale(1.08); }
+}
+
+.word-rise {
+  display: inline-block;
+  margin-right: 0.26em;
+  opacity: 0;
+  transform: translateY(18px);
+  animation: word-rise 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.word-rise:last-child {
+  margin-right: 0;
+}
+@keyframes word-rise {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Shine sweep on primary buttons (Uiverse pattern) */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-18deg);
+  transition: left 0.6s ease;
+}
+.btn-shine:hover::after {
+  left: 120%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-aurora span, .word-rise, .btn-shine::after { animation: none !important; transition: none !important; }
+  .word-rise { opacity: 1; transform: none; }
+}
+
+/* Brand shimmer (hero wordmark) */
+.brand-shine {
+  background: linear-gradient(100deg, #ffffff 0%, #93c5fd 35%, #22d3ee 50%, #93c5fd 65%, #ffffff 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brand-shine 7s linear infinite;
+}
+@keyframes brand-shine {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-shine { animation: none; }
+}
+
+/* keep page content above the fixed aurora layer */
+#root { position: relative; z-index: 1; }
+
+/* Let the page glow read through the card surfaces */
+.spotlight-card {
+  --spotlight-card-surface: rgba(17, 24, 39, 0.62) !important;
+  --spotlight-card-border: rgba(75, 85, 99, 0.5) !important;
+}
