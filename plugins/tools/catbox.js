@@ -14,7 +14,7 @@
  * file itself is capped at 4 MB and anything bigger is refused here with a
  * clear 413 instead of failing inside the platform.
  */
-const axios = require("axios");
+const https = require("https");
 
 const CATBOX_ENDPOINT = "https://catbox.moe/user/api.php";
 const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB, leaves room for the form envelope
@@ -118,6 +118,41 @@ function buildMultipart(fileName, contentType, fileBuffer) {
     Buffer.from(`\r\n--${boundary}--\r\n`, "utf8"),
   ];
   return { boundary, body: Buffer.concat(chunks) };
+}
+
+// A plain https request, not a library: the bytes, the boundary and
+// Content-Length are exactly what we build, so Catbox always sees the same
+// request on any host.
+function postToCatbox(payload, boundary) {
+  return new Promise((resolve, reject) => {
+    const request = https.request(
+      CATBOX_ENDPOINT,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": `multipart/form-data; boundary=${boundary}`,
+          "Content-Length": String(payload.length),
+          "User-Agent": UA,
+          Accept: "*/*",
+          Connection: "close",
+        },
+        timeout: 60000,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () =>
+          resolve({
+            status: response.statusCode,
+            body: Buffer.concat(chunks).toString("utf8").trim(),
+          })
+        );
+      }
+    );
+    request.on("timeout", () => request.destroy(new Error("Catbox did not answer in time.")));
+    request.on("error", reject);
+    request.end(payload);
+  });
 }
 
 function readBody(req, limit) {
@@ -279,22 +314,8 @@ module.exports = {
         type,
         fileBuffer
       );
-      const upload = await axios.post(CATBOX_ENDPOINT, payload, {
-        headers: {
-          "Content-Type": `multipart/form-data; boundary=${boundary}`,
-          "Content-Length": String(payload.length),
-          "User-Agent": UA,
-          Accept: "*/*",
-        },
-        timeout: 60000,
-        maxBodyLength: Infinity,
-        maxContentLength: Infinity,
-        responseType: "text",
-        transformResponse: [(raw) => raw],
-        validateStatus: () => true,
-      });
-
-      const answer = String(upload.data || "").trim();
+      const upload = await postToCatbox(payload, boundary);
+      const answer = upload.body;
       if (!/^https?:\/\/\S+$/i.test(answer)) {
         throw new Error(
           answer
