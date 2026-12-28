@@ -1,18 +1,29 @@
 /*
- * Catbox uploader — file link in, Catbox link out.
+ * Catbox uploader — send a file, get a public link back.
  *
- * Ported from the WhatsApp bot command "img2link". An API has no chat messages,
- * so instead of pulling the media off a message it downloads the file from the
- * link you pass and uploads it to catbox.moe, which keeps it at a public URL.
+ * Ported from the WhatsApp bot command "img2link". The bot read the media off
+ * the message it was replying to; an API has no messages, so the caller sends
+ * the file itself:
+ *
+ *   curl -X POST https://tanjiro-dev.my.id/api/tools/catbox -F "file=@photo.png"
+ *
+ * The bytes go straight to catbox.moe, which keeps the file at a public link.
+ * No account, no API key, no server-side fetching of any other URL.
+ *
+ * Size: the hosting platform caps a function request body at 4.5 MB, so the
+ * file itself is capped at 4 MB and anything bigger is refused here with a
+ * clear 413 instead of failing inside the platform.
  */
 const axios = require("axios");
 
 const CATBOX_ENDPOINT = "https://catbox.moe/user/api.php";
-// Catbox itself accepts up to 200 MB. We stay well under that so one request
-// cannot eat the function's memory or the request timeout.
-const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB, leaves room for the form envelope
+const MAX_BODY_BYTES = 4.5 * 1024 * 1024; // the platform's own request-body ceiling
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+
+// Catbox refuses these outright; say so up front instead of passing on its error.
+const BLOCKED_EXTENSIONS = [".exe", ".scr", ".cpl", ".doc", ".docx", ".jar"];
 
 const EXT_BY_TYPE = {
   "image/jpeg": ".jpg",
@@ -33,45 +44,6 @@ const EXT_BY_TYPE = {
   "text/plain": ".txt",
 };
 
-function ipv4IsPrivate(ip) {
-  const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-    return false;
-  }
-  const [a, b] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 192 && b === 0) ||
-    a >= 224
-  );
-}
-
-// The link is fetched by the server, so refuse anything pointing back inside
-// the hosting network (localhost, cloud metadata, private ranges).
-function isPrivateHost(hostname) {
-  const host = String(hostname || "")
-    .toLowerCase()
-    .replace(/^\[|\]$/g, "");
-  if (!host) return true;
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
-  ) {
-    return true;
-  }
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return ipv4IsPrivate(host);
-  if (host.includes(":")) return true;
-  return false;
-}
-
 function safeFileName(raw, fallback) {
   const base = String(raw || "")
     .split(/[\\/]/)
@@ -81,6 +53,52 @@ function safeFileName(raw, fallback) {
     .replace(/^[._]+/, "")
     .slice(0, 120);
   return cleaned || fallback;
+}
+
+// The request is buffered whole, so a hand-written parser is enough: find the
+// boundary, then walk part by part. Works the same on Vercel and on a plain
+// Node server, with no multipart dependency.
+function parseMultipart(buffer, contentType) {
+  const match = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType);
+  const boundary = (match && (match[1] || match[2]) || "").trim();
+  if (!boundary) return null;
+
+  const delimiter = Buffer.from(`--${boundary}`);
+  const parts = [];
+  let cursor = buffer.indexOf(delimiter);
+  if (cursor === -1) return null;
+
+  while (cursor !== -1) {
+    cursor += delimiter.length;
+    const after = buffer.slice(cursor, cursor + 2).toString("latin1");
+    if (after === "--") break; // closing delimiter
+    if (after === "\r\n") cursor += 2;
+
+    const headerEnd = buffer.indexOf("\r\n\r\n", cursor);
+    if (headerEnd === -1) break;
+
+    const headers = buffer.slice(cursor, headerEnd).toString("utf8");
+    const bodyStart = headerEnd + 4;
+    const next = buffer.indexOf(delimiter, bodyStart);
+    if (next === -1) break;
+
+    const bodyEnd = buffer.slice(next - 2, next).toString("latin1") === "\r\n" ? next - 2 : next;
+    const disposition = /content-disposition:([^\r\n]*)/i.exec(headers);
+    const nameMatch = disposition && /name="([^"]*)"/i.exec(disposition[1]);
+    const fileNameMatch = disposition && /filename="([^"]*)"/i.exec(disposition[1]);
+    const typeMatch = /content-type:\s*([^\r\n]+)/i.exec(headers);
+
+    parts.push({
+      name: nameMatch ? nameMatch[1] : "",
+      fileName: fileNameMatch ? fileNameMatch[1] : "",
+      type: typeMatch ? typeMatch[1].trim().toLowerCase() : "",
+      data: buffer.slice(bodyStart, bodyEnd),
+    });
+
+    cursor = next;
+  }
+
+  return parts;
 }
 
 function buildMultipart(fileName, contentType, fileBuffer) {
@@ -102,80 +120,165 @@ function buildMultipart(fileName, contentType, fileBuffer) {
   return { boundary, body: Buffer.concat(chunks) };
 }
 
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let settled = false;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      if (err) reject(err);
+      else resolve(value);
+    };
+
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        const err = new Error("The request body is larger than 4.5 MB.");
+        err.tooLarge = true;
+        finish(err);
+        if (typeof req.destroy === "function") req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => finish(null, Buffer.concat(chunks)));
+    req.on("error", (err) => finish(err));
+  });
+}
+
 module.exports = {
   name: "catbox",
   category: "tools",
   path: "/api/tools/catbox",
   description:
-    "Upload a file from a direct link to Catbox and get the hosted link back (max 50 MB).",
-  method: "GET",
+    "Upload an image or file straight from your device or bot and get a public catbox.moe link back (max 4 MB).",
+  method: "POST",
   parameters: [
-    { name: "url", required: true, description: "Direct link of the file to upload." },
+    {
+      name: "file",
+      required: true,
+      description: "The file to upload, sent as multipart/form-data. Up to 4 MB.",
+    },
     {
       name: "filename",
       required: false,
-      description: "Name to store the file under. Defaults to the name in the link.",
+      description: "Optional name to store it under. Defaults to the uploaded file's own name.",
     },
   ],
   handler: async (req, res) => {
     const query = (req && req.query) || {};
-    const body = (req && req.body) || {};
-    const rawUrl = String(query.url || body.url || "").trim();
-    const wantedName = String(query.filename || body.filename || "").trim();
+    const contentTypeHeader = String(
+      (req && req.headers && req.headers["content-type"]) || ""
+    );
+    const declaredLength = Number((req && req.headers && req.headers["content-length"]) || 0);
 
-    if (!rawUrl) {
-      return res.status(200).json({
-        name: "Catbox Uploader",
-        status: "Online",
-        usage: "/api/tools/catbox?url=FILE_LINK&filename=OPTIONAL",
-        note: "Downloads the file at the link and returns a catbox.moe link. Max 50 MB.",
+    const usage = {
+      name: "Catbox Uploader",
+      status: "Online",
+      usage: "POST /api/tools/catbox with multipart/form-data, field name: file",
+      example:
+        'curl -X POST https://tanjiro-dev.my.id/api/tools/catbox -F "file=@photo.png"',
+      limits: "Up to 4 MB per file. The link Catbox returns is public and permanent.",
+    };
+
+    if (declaredLength > MAX_BODY_BYTES) {
+      return res.status(413).json({
+        status: "error",
+        message: "The request body is larger than 4.5 MB. Send a file of 4 MB or less.",
       });
     }
 
-    let target;
+    let body;
     try {
-      target = new URL(rawUrl);
-    } catch {
-      return res.status(400).json({ status: "error", message: "That is not a valid URL." });
-    }
-    if (target.protocol !== "http:" && target.protocol !== "https:") {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Only http and https links are supported." });
-    }
-    if (isPrivateHost(target.hostname)) {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Only public links are allowed." });
-    }
-
-    try {
-      const download = await axios.get(target.href, {
-        responseType: "arraybuffer",
-        timeout: 30000,
-        maxContentLength: MAX_BYTES,
-        maxBodyLength: MAX_BYTES,
-        maxRedirects: 5,
-        headers: { "User-Agent": UA, Accept: "*/*" },
-        validateStatus: (status) => status >= 200 && status < 300,
-      });
-
-      const data = Buffer.from(download.data);
-      if (!data.length) throw new Error("The link returned an empty file.");
-      if (data.length > MAX_BYTES) {
-        throw new Error(`File is larger than ${MAX_BYTES / 1024 / 1024} MB.`);
+      body = await readBody(req, MAX_BODY_BYTES);
+    } catch (err) {
+      if (err && err.tooLarge) {
+        return res.status(413).json({
+          status: "error",
+          message: "The request body is larger than 4.5 MB. Send a file of 4 MB or less.",
+        });
       }
+      return res.status(400).json({
+        status: "error",
+        message: err && err.message ? err.message : "Could not read the request body.",
+      });
+    }
 
-      const contentType = String(download.headers["content-type"] || "application/octet-stream")
-        .split(";")[0]
-        .trim()
-        .toLowerCase();
-      const fromLink = decodeURIComponent(target.pathname.split("/").pop() || "");
-      const fallback = "file" + (EXT_BY_TYPE[contentType] || "");
-      let fileName = safeFileName(wantedName || fromLink, fallback);
-      if (!/\.[A-Za-z0-9]{1,5}$/.test(fileName)) fileName += EXT_BY_TYPE[contentType] || "";
+    if (!body || body.length === 0) {
+      return res.status(200).json(usage);
+    }
 
-      const { boundary, body: payload } = buildMultipart(fileName, contentType, data);
+    let fileBuffer = null;
+    let fileName = "";
+    let fileType = "";
+
+    if (/^multipart\/form-data/i.test(contentTypeHeader)) {
+      const parts = parseMultipart(body, contentTypeHeader);
+      if (!parts) {
+        return res.status(400).json({
+          status: "error",
+          message: "Could not read the form data. Send it as multipart/form-data with a file field.",
+        });
+      }
+      const filePart = parts.find((part) => part.fileName) || null;
+      const fields = {};
+      for (const part of parts) {
+        if (!part.fileName && part.name) fields[part.name] = part.data.toString("utf8").trim();
+      }
+      if (!filePart) {
+        return res.status(400).json({
+          status: "error",
+          message: "No file found in the form. Add a file field named \"file\".",
+        });
+      }
+      fileBuffer = filePart.data;
+      fileName = filePart.fileName;
+      fileType = filePart.type;
+      if (fields.filename) fileName = fields.filename;
+    } else {
+      // Raw body: the whole request is the file.
+      fileBuffer = body;
+      fileType = contentTypeHeader.split(";")[0].trim().toLowerCase();
+      fileName = String(query.filename || (req.headers && req.headers["x-filename"]) || "");
+    }
+
+    if (!fileBuffer || fileBuffer.length === 0) {
+      return res.status(400).json({ status: "error", message: "The file is empty." });
+    }
+    if (fileBuffer.length > MAX_FILE_BYTES) {
+      return res.status(413).json({
+        status: "error",
+        message: `The file is ${(fileBuffer.length / 1024 / 1024).toFixed(2)} MB. The limit is 4 MB.`,
+      });
+    }
+
+    const type = fileType && fileType !== "application/octet-stream" ? fileType : "application/octet-stream";
+    let finalName = safeFileName(
+      fileName || String(query.filename || ""),
+      "file" + (EXT_BY_TYPE[type] || "")
+    );
+    if (!/\.[A-Za-z0-9]{1,5}$/.test(finalName)) {
+      const guess = EXT_BY_TYPE[type];
+      if (guess) finalName += guess; // eslint-disable-line no-param-reassign
+    }
+
+    const lower = finalName.toLowerCase();
+    const blocked = BLOCKED_EXTENSIONS.find((ext) => lower.endsWith(ext));
+    if (blocked) {
+      return res.status(400).json({
+        status: "error",
+        message: `Catbox does not accept ${blocked} files.`,
+      });
+    }
+
+    try {
+      const { boundary, body: payload } = buildMultipart(
+        finalName,
+        type,
+        fileBuffer
+      );
       const upload = await axios.post(CATBOX_ENDPOINT, payload, {
         headers: {
           "Content-Type": `multipart/form-data; boundary=${boundary}`,
@@ -203,10 +306,11 @@ module.exports = {
       return res.status(200).json({
         status: "success",
         url: answer,
-        filename: fileName,
-        size: data.length,
-        type: contentType,
-        source: target.href,
+        filename: finalName,
+        size: fileBuffer.length,
+        type,
+        public: true,
+        note: "Anyone with this link can open the file, and Catbox keeps it.",
         via: "catbox.moe",
       });
     } catch (err) {

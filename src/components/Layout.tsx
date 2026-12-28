@@ -111,6 +111,7 @@ export function Layout() {
                 </div>
 
                 <Link to="/apis" className="text-gray-300 hover:text-blue-500 transition-colors">APIs</Link>
+                <Link to="/image-to-link" className="text-gray-300 hover:text-blue-500 transition-colors">Image → Link</Link>
                 <Link to="/pricing" className="text-gray-300 hover:text-blue-500 transition-colors">Pricing</Link>
                 <Link to="/contact" className="text-gray-300 hover:text-blue-500 transition-colors">Contact</Link>
               </div>
@@ -191,6 +192,7 @@ export function Layout() {
                     </div>
                   )}
 
+                  <Link to="/image-to-link" onClick={() => setIsMenuOpen(false)} className="block px-3 py-2 text-gray-300 hover:bg-gray-800 rounded-md">Image → Link</Link>
                   <Link to="/apis" className="block px-3 py-2 text-gray-300 hover:bg-gray-800 rounded-md">APIs</Link>
                   <Link to="/pricing" className="block px-3 py-2 text-gray-300 hover:bg-gray-800 rounded-md">Pricing</Link>
                   <Link to="/contact" className="block px-3 py-2 text-gray-300 hover:bg-gray-800 rounded-md">Contact</Link>

@@ -34,8 +34,11 @@ function apiDevPlugin() {
             res: ServerResponse
           ) => Promise<void>;
 
-          // Buffer body for POST requests
-          if (req.method === "POST" || req.method === "PUT") {
+          // Only JSON bodies are buffered here. A multipart upload must stay a
+          // raw stream so the plugin can read the bytes itself, exactly as it
+          // does in the deployed function.
+          const contentType = String(req.headers["content-type"] || "");
+          if ((req.method === "POST" || req.method === "PUT") && contentType.startsWith("application/json")) {
             const chunks: Buffer[] = [];
             for await (const c of req) chunks.push(c as Buffer);
             const raw = Buffer.concat(chunks).toString("utf8");

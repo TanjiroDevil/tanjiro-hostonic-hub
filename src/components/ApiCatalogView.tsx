@@ -97,6 +97,13 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
                 const expanded = selected === ep;
                 const query = new URLSearchParams(ep.parameters.filter((p) => p.required).map((p) => [p.name, `YOUR_${p.name.toUpperCase()}`])).toString();
                 const requestUrl = ep.path + (query ? `?${query}` : "");
+                // A file field cannot travel in a query string: show the
+                // multipart call the endpoint actually accepts.
+                const fileParam = ep.parameters.find((p) => /^(image|file|photo|upload|audio|video)/i.test(p.name));
+                const isFileUpload = !!fileParam && (ep.method === "POST" || ep.method === "PUT");
+                const example = isFileUpload
+                  ? `curl -X ${ep.method} ${typeof window === "undefined" ? "" : window.location.origin}${ep.path} \\\n  -F "${fileParam!.name}=@photo.png"`
+                  : `fetch(${JSON.stringify(requestUrl)}, { method: ${JSON.stringify(ep.method)} })\n  .then(response => response.json())\n  .then(data => console.log(data));`;
                 return <motion.article key={id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} aria-label={id} data-testid="endpoint-card"
                   className="bg-gray-900/60 backdrop-blur-md border border-gray-700/50 hover:border-blue-500/40 rounded-2xl overflow-hidden transition-colors">
                   <div className="p-5">
@@ -112,7 +119,7 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
                   </div>
                   {expanded && <div className="p-5 border-t border-gray-700/50 bg-gray-950/40 space-y-5">
                     <div><h4 className="font-semibold text-gray-200 mb-3">Parameters</h4>{ep.parameters.length === 0 ? <p className="text-sm text-gray-400">No parameters required.</p> : <dl className="space-y-3">{ep.parameters.map((p) => <div key={p.name} className="flex flex-wrap gap-x-3 gap-y-1"><dt className="text-blue-300 font-mono text-sm">{p.name}</dt><dd className={`text-xs ${p.required ? "text-rose-300" : "text-gray-500"}`}>{p.required ? "Required" : "Optional"}</dd><dd className="w-full text-gray-400 text-sm">{p.description}</dd></div>)}</dl>}</div>
-                    <div><h4 className="font-semibold text-gray-200 mb-3">Request example</h4><pre className="text-xs font-mono text-gray-300 bg-black/40 border border-gray-700/50 p-4 rounded-lg overflow-x-auto"><code>{`fetch(${JSON.stringify(requestUrl)}, { method: ${JSON.stringify(ep.method)} })\n  .then(response => response.json())\n  .then(data => console.log(data));`}</code></pre><p className="text-xs text-gray-500 mt-2">Replace parameter placeholders with your values. Use the playground to inspect the actual response.</p></div>
+                    <div><h4 className="font-semibold text-gray-200 mb-3">Request example</h4><pre className="text-xs font-mono text-gray-300 bg-black/40 border border-gray-700/50 p-4 rounded-lg overflow-x-auto"><code>{example}</code></pre><p className="text-xs text-gray-500 mt-2">Replace parameter placeholders with your values. Use the playground to inspect the actual response.</p></div>
                   </div>}
                 </motion.article>;
               })}</div>

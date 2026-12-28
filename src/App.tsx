@@ -16,6 +16,7 @@ import { AuthPage } from './pages/AuthPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { DocsPage } from './pages/DocsPage';
+import { ImageToLinkPage } from './pages/ImageToLinkPage';
 import { AdminLayout } from './components/AdminLayout';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminUsers } from './pages/admin/AdminUsers';
@@ -94,6 +95,7 @@ function App() {
         <Route path="features" element={<FeaturesPage />} />
         <Route path="apis" element={<APIsPage />} />
         <Route path="docs" element={<DocsPage />} />
+        <Route path="image-to-link" element={<ImageToLinkPage />} />
         <Route path="pricing" element={<PricingPage />} />
         <Route path="contact" element={<ContactPage />} />
         <Route path="downloads" element={<DownloadsHubPage />} />
