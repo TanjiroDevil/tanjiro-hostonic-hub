@@ -206,7 +206,7 @@ export function ImageToLinkPage() {
                 </a>
               </div>
               <p className="text-[11px] text-gray-500 mt-2">
-                {result.filename} · {formatSize(result.size)} · الرابط عام، أي شخص يفتحه يشوف الملف.
+                {result.filename} · {formatSize(result.size)} · الرابط عام، أي شخص يفتحه يشوف الملف، ويبقى من شهر إلى سنة.
               </p>
             </div>
           )}

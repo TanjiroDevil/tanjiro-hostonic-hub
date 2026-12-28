@@ -1,5 +1,5 @@
 /*
- * Catbox uploader — send a file, get a public link back.
+ * File upload — send a file, get a public link back.
  *
  * Ported from the WhatsApp bot command "img2link". The bot read the media off
  * the message it was replying to; an API has no messages, so the caller sends
@@ -7,8 +7,11 @@
  *
  *   curl -X POST https://tanjiro-dev.my.id/api/tools/catbox -F "file=@photo.png"
  *
- * The bytes go straight to catbox.moe, which keeps the file at a public link.
- * No account, no API key, no server-side fetching of any other URL.
+ * The bytes go straight to envs.sh, which keeps them at a public link. No
+ * account, no API key, and no server-side fetching of any other URL.
+ *
+ * Why envs.sh and not catbox.moe: Catbox answers 412 "Invalid uploader" to
+ * anonymous uploads from datacenter networks such as the host this runs on.
  *
  * Size: the hosting platform caps a function request body at 4.5 MB, so the
  * file itself is capped at 4 MB and anything bigger is refused here with a
@@ -16,19 +19,11 @@
  */
 const https = require("https");
 
-const CATBOX_ENDPOINT = "https://catbox.moe/user/api.php";
+const UPLOAD_ENDPOINT = "https://envs.sh/";
 const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB, leaves room for the form envelope
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024; // the platform's own request-body ceiling
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-
-// Catbox refuses these outright; say so up front instead of passing on its error.
-// Catbox refuses anonymous uploads from datacenter networks (Vercel, Render and
-// similar) with HTTP 412 "Invalid uploader". An account's userhash lifts that,
-// so it is read from the environment and never from the request.
-const USERHASH = String(process.env.CATBOX_USERHASH || "").trim();
-
-const BLOCKED_EXTENSIONS = [".exe", ".scr", ".cpl", ".doc", ".docx", ".jar"];
 
 const EXT_BY_TYPE = {
   "image/jpeg": ".jpg",
@@ -108,20 +103,10 @@ function parseMultipart(buffer, contentType) {
 
 function buildMultipart(fileName, contentType, fileBuffer) {
   const boundary =
-    "----HostonicCatbox" + Date.now().toString(16) + Math.random().toString(16).slice(2, 10);
+    "----HostonicUpload" + Date.now().toString(16) + Math.random().toString(16).slice(2, 10);
   const chunks = [
     Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n`,
-      "utf8"
-    ),
-    ...(USERHASH
-      ? [Buffer.from(
-          `--${boundary}\r\nContent-Disposition: form-data; name="userhash"\r\n\r\n${USERHASH}\r\n`,
-          "utf8"
-        )]
-      : []),
-    Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name="fileToUpload"; filename="${fileName}"\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${fileName}"\r\n` +
         `Content-Type: ${contentType}\r\n\r\n`,
       "utf8"
     ),
@@ -132,12 +117,12 @@ function buildMultipart(fileName, contentType, fileBuffer) {
 }
 
 // A plain https request, not a library: the bytes, the boundary and
-// Content-Length are exactly what we build, so Catbox always sees the same
-// request on any host.
-function postToCatbox(payload, boundary) {
+// Content-Length are exactly what we build, so the host sees the same request
+// on any platform.
+function postToHost(payload, boundary) {
   return new Promise((resolve, reject) => {
     const request = https.request(
-      CATBOX_ENDPOINT,
+      UPLOAD_ENDPOINT,
       {
         method: "POST",
         headers: {
@@ -160,7 +145,7 @@ function postToCatbox(payload, boundary) {
         );
       }
     );
-    request.on("timeout", () => request.destroy(new Error("Catbox did not answer in time.")));
+    request.on("timeout", () => request.destroy(new Error("The upload host did not answer in time.")));
     request.on("error", reject);
     request.end(payload);
   });
@@ -199,7 +184,7 @@ module.exports = {
   category: "tools",
   path: "/api/tools/catbox",
   description:
-    "Upload an image or file straight from your device or bot and get a public catbox.moe link back (max 4 MB).",
+    "Upload an image or file and get a public link back from envs.sh (max 4 MB). Links last 30 days to a year.",
   method: "POST",
   parameters: [
     {
@@ -221,12 +206,12 @@ module.exports = {
     const declaredLength = Number((req && req.headers && req.headers["content-length"]) || 0);
 
     const usage = {
-      name: "Catbox Uploader",
+      name: "File Uploader",
       status: "Online",
       usage: "POST /api/tools/catbox with multipart/form-data, field name: file",
       example:
         'curl -X POST https://tanjiro-dev.my.id/api/tools/catbox -F "file=@photo.png"',
-      limits: "Up to 4 MB per file. The link Catbox returns is public and permanent.",
+      limits: "Up to 4 MB per file. The link is public and lasts 30 days to a year, by file size.",
     };
 
     if (declaredLength > MAX_BODY_BYTES) {
@@ -307,46 +292,31 @@ module.exports = {
     );
     if (!/\.[A-Za-z0-9]{1,5}$/.test(finalName)) {
       const guess = EXT_BY_TYPE[type];
-      if (guess) finalName += guess; // eslint-disable-line no-param-reassign
-    }
-
-    const lower = finalName.toLowerCase();
-    const blocked = BLOCKED_EXTENSIONS.find((ext) => lower.endsWith(ext));
-    if (blocked) {
-      return res.status(400).json({
-        status: "error",
-        message: `Catbox does not accept ${blocked} files.`,
-      });
+      if (guess) finalName += guess;
     }
 
     try {
-      const { boundary, body: payload } = buildMultipart(
-        finalName,
-        type,
-        fileBuffer
-      );
-      const upload = await postToCatbox(payload, boundary);
+      const { boundary, body: payload } = buildMultipart(finalName, type, fileBuffer);
+      const upload = await postToHost(payload, boundary);
       const answer = upload.body;
-      if (!/^https?:\/\/\S+$/i.test(answer)) {
-        const blocked = /invalid uploader/i.test(answer) && !USERHASH;
+      const url = /(https?:\/\/\S+)/i.exec(answer);
+      if (!url) {
         throw new Error(
-          blocked
-            ? "Catbox refuses anonymous uploads from this server's network (HTTP 412). Set CATBOX_USERHASH from a free catbox.moe account in the project's environment variables, then redeploy."
-            : answer
-            ? `Catbox refused the upload: ${answer.slice(0, 160)}`
-            : `Catbox refused the upload (HTTP ${upload.status}).`
+          answer
+            ? `The upload host refused the file: ${answer.slice(0, 160)}`
+            : `The upload host refused the file (HTTP ${upload.status}).`
         );
       }
 
       return res.status(200).json({
         status: "success",
-        url: answer,
+        url: url[1],
         filename: finalName,
         size: fileBuffer.length,
         type,
         public: true,
-        note: "Anyone with this link can open the file, and Catbox keeps it.",
-        via: "catbox.moe",
+        note: "Anyone with this link can open the file. It lasts 30 days to a year, depending on size.",
+        via: "envs.sh",
       });
     } catch (err) {
       return res.status(400).json({
