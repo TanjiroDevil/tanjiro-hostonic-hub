@@ -14,6 +14,7 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
   const [testingPath, setTestingPath] = useState<string | null>(null);
   // Never show cached rows while a refresh has failed.
   const catalog = isError ? {} : data?.categories ?? {};
+  const skipped = isError ? [] : data?.skipped ?? [];
   const endpoints = Object.values(catalog).flat();
   const selected = endpoints.find((ep) => `${ep.method} ${ep.path}` === params.get("endpoint"));
   const testing = endpoints.find((ep) => `${ep.method} ${ep.path}` === testingPath) ?? null;
@@ -53,6 +54,23 @@ export function ApiCatalogView({ title = "Hostonic APIs", admin = false }: { tit
             {admin && <p className="text-blue-300 text-sm mt-3">This catalog is read-only. Add, edit, or remove plugin files to change the available APIs.</p>}
             {!isPending && !isError && <p className="text-gray-300 text-sm mt-5" data-testid="catalog-count">{endpoints.length} endpoints · {Object.keys(catalog).length} categories</p>}
           </header>
+
+          {!isPending && skipped.length > 0 && (
+            <div role="status" className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-100">
+              <p className="text-sm font-semibold mb-2">
+                {skipped.length === 1 ? "1 plugin file was skipped" : `${skipped.length} plugin files were skipped`}. Everything else still works.
+              </p>
+              <ul className="space-y-1">
+                {skipped.slice(0, 5).map((entry) => (
+                  <li key={entry.file} className="text-xs break-all">
+                    <code className="font-mono text-amber-200">plugins/{entry.file}</code>
+                    <span className="text-amber-100/80">: {entry.reason}</span>
+                  </li>
+                ))}
+              </ul>
+              {skipped.length > 5 && <p className="text-xs mt-2 text-amber-100/70">and {skipped.length - 5} more.</p>}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3 mb-6">
             <input aria-label="Search endpoints" value={search} onChange={(event) => updateParam("q", event.target.value)} placeholder="Search endpoints…"

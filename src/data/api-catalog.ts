@@ -30,8 +30,15 @@ export function formatCategoryLabel(category: string): string {
     .join(" ");
 }
 
+export interface SkippedPlugin {
+  file: string;
+  reason: string;
+}
+
 export interface ApiCatalogResponse {
   success: boolean;
   totalEndpoints: number;
   categories: ApiCatalog;
+  /** Present only when a plugin file could not be used. */
+  skipped?: SkippedPlugin[];
 }

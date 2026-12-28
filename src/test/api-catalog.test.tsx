@@ -100,10 +100,42 @@ describe("Plugin-driven catalog", () => {
     expect(Object.keys(result.body.categories).sort()).toEqual(["custom", "general"]);
   });
 
-  it("rejects invalid metadata rather than advertising an incomplete catalog", () => {
+  it("skips a plugin with unusable metadata instead of failing the whole catalog", () => {
     const root = fixture();
     writeFileSync(path.join(root, "plugins/custom/file-name.js"), source.replace('"required":true', '"required":"yes"'));
-    expect(run(root, `console.log(JSON.stringify(await request()));`).status).toBe(500);
+    const result = run(root, `console.log(JSON.stringify(await request()));`);
+    expect(result.status).toBe(200);
+    expect(result.body.totalEndpoints).toBe(0);
+    expect(result.body.categories).toEqual({});
+    expect(result.body.skipped).toEqual([{ file: "custom/file-name.js", reason: 'Invalid entry in "parameters"' }]);
+  });
+
+  it("keeps the catalog up when a plugin file throws while loading", () => {
+    const root = fixture();
+    writeFileSync(path.join(root, "plugins/custom/broken.js"), "Sasukeeeee\n");
+    const result = run(root, `console.log(JSON.stringify(await request()));`);
+    expect(result.status).toBe(200);
+    expect(result.body.totalEndpoints).toBe(1);
+    expect(result.body.categories.custom.map((ep: any) => ep.path)).toEqual(["/api/custom/fixture"]);
+    expect(result.body.skipped).toHaveLength(1);
+    expect(result.body.skipped[0].file).toBe("custom/broken.js");
+    expect(result.body.skipped[0].reason).toContain("is not defined");
+  });
+
+  it("skips a duplicate route and keeps the first one", () => {
+    const root = fixture();
+    mkdirSync(path.join(root, "plugins/other"), { recursive: true });
+    writeFileSync(path.join(root, "plugins/other/dup.js"), source.replace("Fixture endpoint", "Duplicate endpoint"));
+    const result = run(root, `console.log(JSON.stringify(await request()));`);
+    expect(result.status).toBe(200);
+    expect(result.body.totalEndpoints).toBe(1);
+    expect(result.body.categories.custom[0].name).toBe(metadata.name);
+    expect(result.body.skipped[0].reason).toContain("Duplicate route");
+  });
+
+  it("does not send a skipped list when every plugin loads", () => {
+    const result = run(fixture(), `console.log(JSON.stringify(await request()));`);
+    expect(result.body.skipped).toBeUndefined();
   });
 
   it("all real plugin files register with complete metadata", () => {
