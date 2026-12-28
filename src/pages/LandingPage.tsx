@@ -122,7 +122,7 @@ function LiveDemo() {
 
 export function LandingPage() {
   return (
-    <div className="relative min-h-screen bg-[#0a0e1a] text-white">
+    <div className="relative flex min-h-screen flex-col bg-[#0a0e1a] text-white">
       {/* One continuous backdrop for the whole page, so the glow never seams
           between sections. */}
       <div className="pointer-events-none fixed inset-0 -z-10">
@@ -180,8 +180,8 @@ export function LandingPage() {
       </header>
 
       {/* Hero */}
-      <main className="relative pt-32 pb-16">
-        <div className="container mx-auto px-4">
+      <main className="relative flex flex-1 flex-col">
+        <div className="container mx-auto my-auto px-4 pt-32 pb-16">
           <div className="max-w-3xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs mb-7">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -237,7 +237,7 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-gray-800/60 py-8">
+      <footer className="mt-auto border-t border-gray-800/60 py-8">
         <div className="container mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center">
             <Server className="h-5 w-5 text-blue-500" />
