@@ -5,7 +5,7 @@
  * the message it was replying to; an API has no messages, so the caller sends
  * the file itself:
  *
- *   curl -X POST https://tanjiro-dev.my.id/api/tools/catbox -F "file=@photo.png"
+ *   curl -X POST https://tanjiro-dev.my.id/api/tools/upload -F "file=@photo.png"
  *
  * The bytes go straight to envs.sh, which keeps them at a public link. No
  * account, no API key, and no server-side fetching of any other URL.
@@ -180,9 +180,9 @@ function readBody(req, limit) {
 }
 
 module.exports = {
-  name: "catbox",
+  name: "upload",
   category: "tools",
-  path: "/api/tools/catbox",
+  path: "/api/tools/upload",
   description:
     "Upload an image or file and get a public link back from envs.sh (max 4 MB). Links last 30 days to a year.",
   method: "POST",
@@ -208,9 +208,9 @@ module.exports = {
     const usage = {
       name: "File Uploader",
       status: "Online",
-      usage: "POST /api/tools/catbox with multipart/form-data, field name: file",
+      usage: "POST /api/tools/upload with multipart/form-data, field name: file",
       example:
-        'curl -X POST https://tanjiro-dev.my.id/api/tools/catbox -F "file=@photo.png"',
+        'curl -X POST https://tanjiro-dev.my.id/api/tools/upload -F "file=@photo.png"',
       limits: "Up to 4 MB per file. The link is public and lasts 30 days to a year, by file size.",
     };
 

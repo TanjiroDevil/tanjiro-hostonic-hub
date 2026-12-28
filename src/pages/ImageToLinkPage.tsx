@@ -50,7 +50,7 @@ export function ImageToLinkPage() {
     try {
       const form = new FormData();
       form.append('file', file, file.name);
-      const res = await fetch('/api/tools/catbox', { method: 'POST', body: form });
+      const res = await fetch('/api/tools/upload', { method: 'POST', body: form });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.status !== 'success') {
         throw new Error((data && data.message) || `فشل الرفع (${res.status})`);
@@ -213,7 +213,7 @@ export function ImageToLinkPage() {
         </motion.div>
 
         <p className="mt-6 text-center text-xs text-gray-500">
-          نفس الخدمة متاحة للبوتات والمشاريع عبر <code className="text-blue-300 font-mono">POST /api/tools/catbox</code>
+          نفس الخدمة متاحة للبوتات والمشاريع عبر <code className="text-blue-300 font-mono">POST /api/tools/upload</code>
         </p>
       </section>
     </div>
