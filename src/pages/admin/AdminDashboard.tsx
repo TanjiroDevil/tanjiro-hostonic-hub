@@ -1,17 +1,25 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Users, Server, ShieldCheck, Activity } from 'lucide-react';
-import { useCollection } from 'react-firebase-hooks/firestore';
-import { collection, getFirestore } from 'firebase/firestore';
 import { format } from 'date-fns';
+import { adminApi, type AdminUser } from '../../lib/admin-api';
 
 export function AdminDashboard() {
-  const db = getFirestore();
-  const [users] = useCollection(collection(db, 'users'));
+  // The count comes from the admin API, which checks the caller's ID token
+  // server-side; the browser never reads Firestore directly.
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    adminApi
+      .users()
+      .then((data) => setUsers(data.users))
+      .catch((err: Error) => setLoadError(err.message));
+  }, []);
 
   const stats = [
     {
       label: 'Total Users',
-      value: users?.size || 0,
+      value: users === null ? '—' : users.length,
       icon: Users,
       color: 'blue'
     },
@@ -43,6 +51,12 @@ export function AdminDashboard() {
           {format(new Date(), 'MMMM d, yyyy')}
         </p>
       </div>
+
+      {loadError && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 px-4 py-3 text-sm">
+          {loadError}
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

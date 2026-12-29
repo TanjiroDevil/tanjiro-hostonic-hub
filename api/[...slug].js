@@ -11,6 +11,15 @@ const fs = require("fs");
 const path = require("path");
 const rateLimit = require("./ratelimit");
 
+// Tool on/off switches live in the admin lib. If that file is ever missing the
+// dispatcher keeps working and every endpoint stays enabled.
+let adminLib = null;
+try {
+  adminLib = require(path.join(process.cwd(), "plugins", "admin", "_lib.js"));
+} catch {
+  adminLib = null;
+}
+
 const PLUGINS_DIR = path.join(process.cwd(), "plugins");
 
 const BOOT_TIME = Date.now();
@@ -28,8 +37,10 @@ function pluginFiles(directory) {
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((entry) => {
       const full = path.join(directory, entry.name);
+      // A file starting with "_" is shared code for the plugins next to it, not
+      // an endpoint, so it is never registered and never reported as skipped.
       return entry.isDirectory() ? pluginFiles(full)
-        : entry.isFile() && entry.name.endsWith(".js") ? [full] : [];
+        : entry.isFile() && entry.name.endsWith(".js") && !entry.name.startsWith("_") ? [full] : [];
     });
 }
 
@@ -314,6 +325,24 @@ module.exports = async function handler(req, res) {
           message: matches.length ? `Unsupported method for ${requestPath}` : `No endpoint registered at ${requestPath}`,
         })
       );
+    }
+
+    // A tool the admin switched off answers 403 before it runs. Admin endpoints
+    // are never gated, so the switch itself stays reachable.
+    if (adminLib && typeof adminLib.isToolEnabled === "function" && !ep.path.startsWith("/api/admin/")) {
+      const enabled = await adminLib.isToolEnabled(ep.path);
+      if (!enabled) {
+        res.statusCode = 403;
+        res.setHeader("Cache-Control", "no-store, max-age=0");
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        return res.end(
+          JSON.stringify({
+            success: false,
+            error: "TOOL_DISABLED",
+            message: "This tool is disabled by the admin.",
+          })
+        );
+      }
     }
 
     try {

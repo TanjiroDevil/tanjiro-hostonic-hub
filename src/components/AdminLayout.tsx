@@ -50,6 +50,15 @@ export function AdminLayout() {
             Users
           </Link>
           <Link
+            to="/admin/tools"
+            className={`flex items-center px-6 py-3 text-gray-300 hover:bg-gray-800/50 transition-colors ${
+              isActive('/admin/tools') ? 'bg-blue-500/10 border-l-4 border-blue-500' : ''
+            }`}
+          >
+            <Zap className="h-5 w-5 mr-3" />
+            Tools
+          </Link>
+          <Link
             to="/admin/apis"
             className={`flex items-center px-6 py-3 text-gray-300 hover:bg-gray-800/50 transition-colors ${
               isActive('/admin/apis') ? 'bg-blue-500/10 border-l-4 border-blue-500' : ''

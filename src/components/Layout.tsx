@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { Server, Menu, X, LogOut, User, ChevronDown, Download, Music2, Youtube, Instagram, Ghost, Facebook, Music } from 'lucide-react';
 import { auth } from '../config/firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
+import { syncUserProfile } from '../lib/user-profile';
 
 export function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -10,6 +11,12 @@ export function Layout() {
   const [isMobileDownloadsOpen, setIsMobileDownloadsOpen] = useState(false);
   const [user] = useAuthState(auth);
   const navigate = useNavigate();
+
+  // Every signed-in visit refreshes the user's own Firestore document, which is
+  // what the admin panel lists.
+  React.useEffect(() => {
+    if (user) void syncUserProfile(user);
+  }, [user?.uid]);
 
   const handleSignOut = async () => {
     try {

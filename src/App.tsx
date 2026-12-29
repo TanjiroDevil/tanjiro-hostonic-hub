@@ -25,6 +25,11 @@ import { AdminSettings } from './pages/admin/AdminSettings';
 import { AdminAPIs } from './pages/admin/AdminAPIs';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from './config/firebase';
+import adminConfig from '../shared/admin.json';
+import { AdminTools } from './pages/admin/AdminTools';
+
+// One place for the admin address: shared/admin.json, which the API reads too.
+const ADMIN_EMAIL = String(adminConfig.email || '').toLowerCase();
 
 function ProtectedRoute({ children, adminOnly = false }: { children: React.ReactNode, adminOnly?: boolean }) {
   const [user, loading] = useAuthState(auth);
@@ -41,7 +46,7 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
     return <Navigate to="/" replace />;
   }
 
-  if (adminOnly && user.email !== 'masg.mgaass@gmail.com') {
+  if (adminOnly && String(user.email || '').toLowerCase() !== ADMIN_EMAIL) {
     return <Navigate to="/" />;
   }
 
@@ -105,6 +110,7 @@ function App() {
         <Route index element={<AdminDashboard />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="apis" element={<AdminAPIs />} />
+        <Route path="tools" element={<AdminTools />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
 
