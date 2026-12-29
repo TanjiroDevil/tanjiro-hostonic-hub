@@ -44,11 +44,22 @@ function credentialsFromEnv() {
   }
 }
 
+// firebase-admin 14 only exposes the modular entry points: the package root has
+// no credential, firestore or auth, so each piece comes from its own subpath.
 function getAdminSdk() {
   try {
-    return require("firebase-admin");
-  } catch {
-    initError = initError || "firebase-admin is not installed";
+    const app = require("firebase-admin/app");
+    const firestore = require("firebase-admin/firestore");
+    const auth = require("firebase-admin/auth");
+    return {
+      initializeApp: app.initializeApp,
+      cert: app.cert,
+      getApps: app.getApps,
+      getFirestore: firestore.getFirestore,
+      getAuth: auth.getAuth,
+    };
+  } catch (err) {
+    initError = initError || `firebase-admin is not installed (${err && err.message ? err.message : err})`;
     return null;
   }
 }
@@ -62,10 +73,11 @@ function getDb() {
   const admin = getAdminSdk();
   if (!admin) return null;
   try {
-    if (!admin.apps || admin.apps.length === 0) {
-      admin.initializeApp({ credential: admin.credential.cert(creds) });
+    const existing = admin.getApps ? admin.getApps() : [];
+    if (!existing.length) {
+      admin.initializeApp({ credential: admin.cert(creds) });
     }
-    db = admin.firestore();
+    db = admin.getFirestore();
   } catch (err) {
     initError = `Admin SDK init failed: ${err && err.message ? err.message : err}`;
     db = null;
@@ -95,7 +107,7 @@ async function verifyAdmin(req) {
   const admin = getAdminSdk();
   let decoded;
   try {
-    decoded = await admin.auth().verifyIdToken(match[1].trim());
+    decoded = await admin.getAuth().verifyIdToken(match[1].trim());
   } catch {
     throw httpError(401, "That token is not valid or has expired. Sign in again.", { error: "BAD_TOKEN" });
   }
