@@ -5,7 +5,7 @@ module.exports = {
   category: "admin",
   path: "/api/admin/users/toggle-admin",
   method: "POST",
-  description: "Admin only: set the isAdmin flag on a user document.",
+  description: "Admin only: set the isAdmin flag on a user, creating the profile document if the account has none.",
   parameters: [
     { name: "uid", required: true, description: "The user id to update." },
     { name: "isAdmin", required: true, description: "true to mark the user as admin, false to clear it." },

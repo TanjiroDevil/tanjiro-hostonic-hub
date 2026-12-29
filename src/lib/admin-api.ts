@@ -7,7 +7,22 @@ export interface AdminUser {
   photoURL: string;
   createdAt: string;
   lastLoginAt: string;
+  disabled: boolean;
+  emailVerified: boolean;
+  providers: string[];
   isAdmin: boolean;
+  isOwner: boolean;
+  /** True when the account exists in Firebase Authentication. */
+  inAuth: boolean;
+  /** True when the account has a document in the Firestore users collection. */
+  inProfile: boolean;
+}
+
+export interface AdminUserList {
+  users: AdminUser[];
+  total: number;
+  authTotal: number;
+  profileOnly: number;
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,13 +45,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const adminApi = {
-  users: () => call<{ users: AdminUser[]; total: number }>('/api/admin/users'),
-  deleteUser: (uid: string) =>
-    call<{ uid: string }>('/api/admin/users/delete', { method: 'POST', body: JSON.stringify({ uid }) }),
-  setAdmin: (uid: string, isAdmin: boolean) =>
-    call<{ uid: string; isAdmin: boolean }>('/api/admin/users/toggle-admin', {
+  users: () => call<AdminUserList>('/api/admin/users'),
+  deleteUser: (uid: string, confirmEmail: string) =>
+    call<{ uid: string; deletedFromAuth: boolean; deletedProfile: boolean }>('/api/admin/users/delete', {
       method: 'POST',
-      body: JSON.stringify({ uid, isAdmin }),
+      body: JSON.stringify({ uid, confirmEmail }),
     }),
   tools: () => call<{ tools: Record<string, boolean> }>('/api/admin/tools'),
   toggleTool: (id: string, enabled: boolean) =>

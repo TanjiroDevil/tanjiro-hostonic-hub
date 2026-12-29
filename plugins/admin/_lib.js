@@ -18,6 +18,11 @@ let db = null;
 let triedInit = false;
 let initError = "";
 
+// Test hooks: a fake Firestore or a fake Auth API can stand in for the real
+// ones so the merge logic runs without network or credentials.
+let dbOverride = null;
+let authOverride = null;
+
 function httpError(status, message, extra) {
   const err = new Error(message);
   err.status = status;
@@ -65,6 +70,7 @@ function getAdminSdk() {
 }
 
 function getDb() {
+  if (dbOverride) return dbOverride;
   if (db) return db;
   if (triedInit) return null;
   triedInit = true;
@@ -104,10 +110,9 @@ async function verifyAdmin(req) {
   const header = String((req && req.headers && req.headers.authorization) || "");
   const match = /^Bearer\s+(.+)$/i.exec(header);
   if (!match) throw httpError(401, "Send a Firebase ID token: Authorization: Bearer <token>.", { error: "NO_TOKEN" });
-  const admin = getAdminSdk();
   let decoded;
   try {
-    decoded = await admin.getAuth().verifyIdToken(match[1].trim());
+    decoded = await authApi().verifyIdToken(match[1].trim());
   } catch {
     throw httpError(401, "That token is not valid or has expired. Sign in again.", { error: "BAD_TOKEN" });
   }
@@ -208,42 +213,195 @@ async function listTools() {
 }
 
 // ---- users --------------------------------------------------------------
+// Firebase Auth is the source of truth for who has an account. Firestore only
+// carries the extra fields this site adds (the admin flag), so the list is the
+// Auth accounts merged with their profile document. An account with no
+// document still appears, and a leftover document with no Auth account is
+// kept and marked instead of being hidden.
+const AUTH_PAGE_SIZE = 1000;
+const AUTH_MAX_PAGES = 20; // 20k accounts is far past this site's size
+
+function authApi() {
+  if (authOverride) return authOverride;
+  const admin = getAdminSdk();
+  if (!admin) throw notConfigured();
+  return admin.getAuth();
+}
+
+function isUserNotFound(err) {
+  return !!err && (err.code === "auth/user-not-found" || err.status === 404);
+}
+
+async function getUserOrNull(id) {
+  try {
+    return await authApi().getUser(id);
+  } catch (err) {
+    if (isUserNotFound(err)) return null;
+    throw err;
+  }
+}
+
+function authAccount(record) {
+  const meta = (record && record.metadata) || {};
+  return {
+    uid: record.uid,
+    email: record.email || "",
+    displayName: record.displayName || "",
+    photoURL: record.photoURL || "",
+    createdAt: meta.creationTime || "",
+    lastLoginAt: meta.lastSignInTime || "",
+    disabled: record.disabled === true,
+    emailVerified: record.emailVerified === true,
+    providers: (record.providerData || []).map((p) => p && p.providerId).filter(Boolean),
+  };
+}
+
+// listUsers returns one page at a time; walk every page so the list is the
+// whole project, not the first thousand accounts.
+async function listAuthAccounts() {
+  const api = authApi();
+  const accounts = [];
+  let pageToken;
+  for (let page = 0; page < AUTH_MAX_PAGES; page++) {
+    const result = await api.listUsers(AUTH_PAGE_SIZE, pageToken);
+    for (const record of (result && result.users) || []) accounts.push(authAccount(record));
+    pageToken = result && result.pageToken;
+    if (!pageToken) break;
+  }
+  return accounts;
+}
+
 async function listUsers() {
   const database = getDb();
   if (!database) throw notConfigured();
-  const snap = await database.collection(USERS_COLLECTION).get();
-  const users = snap.docs.map((doc) => {
-    const data = doc.data() || {};
-    return {
-      uid: doc.id,
-      email: data.email || "",
-      displayName: data.displayName || "",
-      photoURL: data.photoURL || "",
-      createdAt: data.createdAt || "",
-      lastLoginAt: data.lastLoginAt || "",
-      isAdmin: data.isAdmin === true,
-    };
-  });
+  const [accounts, snap] = await Promise.all([
+    listAuthAccounts(),
+    database.collection(USERS_COLLECTION).get(),
+  ]);
+  const profiles = new Map();
+  for (const doc of snap.docs) profiles.set(doc.id, doc.data() || {});
+
+  const users = [];
+  const seen = new Set();
+  for (const account of accounts) {
+    const profile = profiles.get(account.uid) || null;
+    seen.add(account.uid);
+    const email = account.email || (profile && profile.email) || "";
+    users.push({
+      ...account,
+      email,
+      displayName: account.displayName || (profile && profile.displayName) || "",
+      photoURL: account.photoURL || (profile && profile.photoURL) || "",
+      createdAt: account.createdAt || (profile && profile.createdAt) || "",
+      lastLoginAt: account.lastLoginAt || (profile && profile.lastLoginAt) || "",
+      isAdmin: !!((profile && profile.isAdmin === true) || String(email).toLowerCase() === ADMIN_EMAIL),
+      isOwner: String(email).toLowerCase() === ADMIN_EMAIL,
+      inAuth: true,
+      inProfile: !!profile,
+    });
+  }
+  for (const [uid, profile] of profiles) {
+    if (seen.has(uid)) continue;
+    const email = profile.email || "";
+    users.push({
+      uid,
+      email,
+      displayName: profile.displayName || "",
+      photoURL: profile.photoURL || "",
+      createdAt: profile.createdAt || "",
+      lastLoginAt: profile.lastLoginAt || "",
+      disabled: false,
+      emailVerified: false,
+      providers: [],
+      isAdmin: profile.isAdmin === true,
+      isOwner: String(email).toLowerCase() === ADMIN_EMAIL,
+      inAuth: false,
+      inProfile: true,
+    });
+  }
+
   users.sort((a, b) => String(b.lastLoginAt || b.createdAt).localeCompare(String(a.lastLoginAt || a.createdAt)));
-  return users;
+  return {
+    users,
+    total: users.length,
+    authTotal: accounts.length,
+    profileOnly: users.length - accounts.length,
+  };
 }
 
-async function deleteUser(uid) {
+/*
+ * Deleting removes the Firebase Auth account and its profile document, which
+ * is what "delete this user" means to someone looking at the list. Two guards
+ * keep it deliberate: the admin account itself cannot be deleted here, and the
+ * caller has to send the account's own email back as confirmation, so a stale
+ * or wrong click cannot remove the wrong person.
+ */
+async function deleteUser(uid, confirmEmail) {
   const database = getDb();
   if (!database) throw notConfigured();
   const id = String(uid || "").trim();
   if (!id) throw httpError(400, "uid is required.", { error: "MISSING_UID" });
-  await database.collection(USERS_COLLECTION).doc(id).delete();
-  return { uid: id, deleted: true };
+
+  const ref = database.collection(USERS_COLLECTION).doc(id);
+  const account = await getUserOrNull(id);
+  const snap = account ? null : await ref.get();
+  const profile = snap && snap.exists ? snap.data() || {} : null;
+  const email = String((account && account.email) || (profile && profile.email) || "").toLowerCase();
+
+  if (email && email === ADMIN_EMAIL) {
+    throw httpError(400, "The admin account cannot be deleted from the panel.", { error: "CANNOT_DELETE_ADMIN" });
+  }
+  const typed = String(confirmEmail || "").trim().toLowerCase();
+  if (!typed || typed !== (email || id.toLowerCase())) {
+    throw httpError(400, "Type the account email to confirm the deletion.", {
+      error: "CONFIRM_REQUIRED",
+      expect: email || id,
+    });
+  }
+
+  await ref.delete();
+  if (account) {
+    try {
+      await authApi().deleteUser(id);
+    } catch (err) {
+      if (!isUserNotFound(err)) throw err;
+    }
+  }
+  return { uid: id, deletedFromAuth: !!account, deletedProfile: true };
 }
 
+/*
+ * The admin flag lives in Firestore, so an account that never wrote a document
+ * gets one here, filled from Auth, instead of a blank row. The configured
+ * admin account cannot lose the flag.
+ */
 async function setUserAdmin(uid, isAdmin) {
   const database = getDb();
   if (!database) throw notConfigured();
   const id = String(uid || "").trim();
   if (!id) throw httpError(400, "uid is required.", { error: "MISSING_UID" });
-  await database.collection(USERS_COLLECTION).doc(id).set({ isAdmin: !!isAdmin }, { merge: true });
-  return { uid: id, isAdmin: !!isAdmin };
+
+  const account = await getUserOrNull(id);
+  const email = String((account && account.email) || "").toLowerCase();
+  if (isAdmin && !account) {
+    throw httpError(404, "That account does not exist in Firebase Auth.", { error: "NO_ACCOUNT" });
+  }
+  if (!isAdmin && email === ADMIN_EMAIL) {
+    throw httpError(400, "The admin account always keeps admin.", { error: "CANNOT_DEMOTE_ADMIN" });
+  }
+
+  const ref = database.collection(USERS_COLLECTION).doc(id);
+  const snap = await ref.get();
+  const payload = { isAdmin: !!isAdmin, updatedAt: new Date().toISOString() };
+  if (!snap.exists && account) {
+    const meta = account.metadata || {};
+    payload.email = account.email || "";
+    payload.displayName = account.displayName || "";
+    payload.photoURL = account.photoURL || "";
+    payload.createdAt = meta.creationTime || new Date().toISOString();
+  }
+  await ref.set(payload, { merge: true });
+  return { uid: id, isAdmin: !!isAdmin, createdProfile: !snap.exists };
 }
 
 // Test hooks: swap the Firestore read and reset the cache without a network.
@@ -251,12 +409,20 @@ function _setFetcherForTests(fn) {
   fetcher = fn;
   cache = { at: 0, map: null };
 }
+function _setAuthForTests(api) {
+  authOverride = api || null;
+}
+function _setDbForTests(fake) {
+  dbOverride = fake || null;
+}
 function _resetForTests() {
   fetcher = readToolsFromFirestore;
   cache = { at: 0, map: null };
   db = null;
   triedInit = false;
   initError = "";
+  dbOverride = null;
+  authOverride = null;
 }
 
 function sendError(res, err) {
@@ -279,10 +445,13 @@ module.exports = {
   setToolEnabled,
   listTools,
   listUsers,
+  listAuthAccounts,
   deleteUser,
   setUserAdmin,
   sendError,
   httpError,
   _setFetcherForTests,
+  _setAuthForTests,
+  _setDbForTests,
   _resetForTests,
 };
