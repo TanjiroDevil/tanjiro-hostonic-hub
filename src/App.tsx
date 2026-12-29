@@ -25,7 +25,7 @@ import { AdminSettings } from './pages/admin/AdminSettings';
 import { AdminAPIs } from './pages/admin/AdminAPIs';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from './config/firebase';
-import adminConfig from '../shared/admin.json';
+import adminConfig from '../plugins/admin/admin-email.json';
 import { AdminTools } from './pages/admin/AdminTools';
 
 // One place for the admin address: shared/admin.json, which the API reads too.

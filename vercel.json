@@ -1,10 +1,7 @@
 {
   "functions": {
     "api/[...slug].js": {
-      "includeFiles": [
-        "plugins/**",
-        "shared/**"
-      ]
+      "includeFiles": "plugins/**"
     }
   },
   "rewrites": [

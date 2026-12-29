@@ -6,9 +6,7 @@
  * When that variable is missing the module still loads: admin endpoints answer
  * 503 with a clear message and the rest of the API is untouched.
  */
-const path = require("path");
-
-const ADMIN = require(path.join(process.cwd(), "shared", "admin.json"));
+const ADMIN = require("./admin-email.json");
 const ADMIN_EMAIL = String(ADMIN.email || "").toLowerCase();
 
 const TOOLS_TTL_MS = 30000;
